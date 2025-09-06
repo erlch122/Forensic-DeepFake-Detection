@@ -157,8 +157,8 @@ project-root/
 
 | Role | Team Member |
 |------|-------------|
-| **Scrum Master** | Evelyn Tew (Sprint 1) |
-| **Product Owner** | Chenzi Liu (Sprint 1)|
+| **Scrum Master** | Evelyn Tew |
+| **Product Owner** | Chenzi Liu |
 | **Documentation & Reporting** | Evelyn Tew, Kerui Huang |
 | **Backend Developer** | Kerui Huang, Evelyn Tew |
 | **Frontend Developer** | Chenzi Liu, Evelyn Tew |
