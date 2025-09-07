@@ -1,0 +1,88 @@
+/* ===== Header Container ===== */
+.header {
+  display: flex;                    /* Use flex layout for horizontal alignment */
+  justify-content: space-between;   /* Push brand to left, nav to right */
+  align-items: center;              /* Vertically center items */
+  padding: 12px 20px;               /* Top/bottom 12px, left/right 20px spacing */
+  background: #ffffff;              /* White background */
+  border-bottom: 1px solid #ececec; /* Light grey bottom border */
+  font-family: Arial, sans-serif;   /* Set default font */
+}
+
+/* ===== Brand (left side) ===== */
+.header__brand {
+  display: flex;       /* Flex layout for badge + logo */
+  align-items: center; /* Vertically align badge and text */
+  gap: 10px;           /* Space between badge and logo text */
+}
+
+.header__brand-badge {
+  width: 24px;                  /* Square badge */
+  height: 24px;
+  border-radius: 6px;           /* Rounded corners */
+  background: #0b0b13;          /* Dark background for badge */
+  color: #fff;                  /* White text inside badge */
+  font-size: 14px;
+  font-weight: 700;
+  display: grid;                /* Center the text */
+  place-items: center;
+}
+
+.header__logo {
+  font-weight: 700;   /* Bold logo text */
+  font-size: 16px;    /* Slightly larger text */
+  color: #000;        /* Black text */
+}
+
+/* ===== Navigation (right side) ===== */
+.header__nav {
+  display: flex;          /* Flex layout for nav items */
+  align-items: center;    /* Vertically center links */
+  gap: 16px;              /* Space between nav items */
+}
+
+/* Nav links (Home, History, etc.) */
+.header__nav a {
+  display: inline-flex;      /* Flex layout for icon + text */
+  align-items: center;       /* Vertically align icon and text */
+  gap: 6px;                  /* Space between icon and text */
+  text-decoration: none;     /* Remove underline */
+  color: #333;               /* Dark grey text */
+  font-size: 14px;
+  font-weight: 500;
+}
+
+/* Nav icons (proportional) */
+.header__nav a img {
+  height: 20px;   /* Set height of icon */
+  width: auto;    /* Maintain original aspect ratio */
+}
+
+/* ===== Upload Button (black pill) ===== */
+.header__upload-btn {
+  display: inline-flex;          /* Flex for icon + text */
+  align-items: center;           /* Vertically align icon + text */
+  gap: 8px;                      /* Space between icon and text */
+  padding: 8px 14px;             /* Padding inside pill */
+  background: #0b0b13;           /* Black background */
+  border-radius: 10px;           /* Rounded edges */
+  color: #ffffff !important;     /* Ensure text is white */
+}
+
+.header__upload-btn img {
+  height: 16px;                  /* Icon size inside pill */
+  width: auto;                    /* Maintain aspect ratio */
+  filter: invert(1);              /* Make icon white on black */
+}
+
+/* ===== User Pill ===== */
+.header__user {
+  display: inline-flex;         /* Flex layout for user name (and optional icon) */
+  align-items: center;          /* Vertically center */
+  background: #f2f2f2;          /* Light grey background */
+  padding: 6px 12px;            /* Padding inside the pill */
+  border-radius: 999px;         /* Fully rounded */
+  color: #333;                  /* Dark text */
+  font-size: 14px;
+  font-weight: 500;
+}

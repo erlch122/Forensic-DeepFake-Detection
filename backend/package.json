@@ -1,0 +1,45 @@
+{
+  "name": "deepfake-detection-backend",
+  "version": "1.0.0",
+  "description": "Backend for deepfake detection application",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "dev": "nodemon index.js",
+    "test": "jest",
+    "db:create": "node -e \"require('./models').sequelize.sync({force: true}).then(() => console.log('Database created')).catch(console.error)\"",
+    "db:seed": "node -e \"const {User} = require('./models'); User.create({username: 'admin', email: 'admin@example.com', password: 'Admin123!', role: 'admin'}).then(() => console.log('Admin user created')).catch(console.error)\"",
+    "db:init": "node scripts/init-db.js",
+    "db:reset": "node -e \"require('./models').sequelize.sync({force: true}).then(() => console.log('Database reset complete')).catch(console.error)\"",
+    "db:test": "node test-db.js"
+  },
+  "dependencies": {
+    "axios": "^1.11.0",
+    "bcryptjs": "^2.4.3",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.1",
+    "express-rate-limit": "^7.5.0",
+    "express-validator": "^7.2.0",
+    "helmet": "^8.0.0",
+    "joi": "^17.13.3",
+    "jsonwebtoken": "^9.0.2",
+    "morgan": "^1.10.0",
+    "multer": "^2.0.2",
+    "nodemailer": "^6.10.1",
+    "passport": "^0.7.0",
+    "passport-google-oauth20": "^2.0.0",
+    "passport-jwt": "^4.0.1",
+    "pg": "^8.16.3",
+    "qrcode": "^1.5.4",
+    "sequelize": "^6.37.7",
+    "speakeasy": "^2.0.0",
+    "uuid": "^11.0.3"
+  },
+  "devDependencies": {
+    "jest": "^29.7.0",
+    "nodemon": "^3.1.7",
+    "supertest": "^7.1.4"
+  }
+}
