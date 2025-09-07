@@ -162,7 +162,7 @@ project-root/
 | **Documentation & Reporting** | Evelyn Tew, Kerui Huang |
 | **Backend Developer** | Kerui Huang, Evelyn Tew |
 | **Frontend Developer** | Chenzi Liu, Evelyn Tew |
-| **ML Developers** | Wanting Xu, Yuning Yang |
+| **ML Developers** | Wanting Xu, Yuning Yang, Evelyn Tew |
 | **Forensic Analyst** | Yuning Yang, Chenzi Liu |
 
 ### Communication & Collaboration
