@@ -5,14 +5,6 @@ module.exports = (sequelize, DataTypes) => {
       defaultValue: DataTypes.UUIDV4,
       primaryKey: true
     },
-    userId: {
-      type: DataTypes.UUID,
-      allowNull: false,
-      references: {
-        model: 'Users',
-        key: 'id'
-      }
-    },
     uploadId: {
       type: DataTypes.UUID,
       allowNull: false,
@@ -21,25 +13,52 @@ module.exports = (sequelize, DataTypes) => {
         key: 'id'
       }
     },
-    reportPath: {
+    caseId: {
+      type: DataTypes.UUID,
+      allowNull: false,
+      references: {
+        model: 'Cases',
+        key: 'id'
+      }
+    },
+    userId: {
+      type: DataTypes.UUID,
+      allowNull: false,
+      references: {
+        model: 'Users',
+        key: 'id'
+      },
+      comment: 'User who generated the report'
+    },
+    title: {
       type: DataTypes.STRING,
+      allowNull: false,
+      validate: {
+        len: [1, 200]
+      }
+    },
+    filePath: {
+      type: DataTypes.STRING,
+      allowNull: false,
+      comment: 'Path to the generated PDF report'
+    },
+    fileSize: {
+      type: DataTypes.INTEGER,
       allowNull: false
     },
     reportType: {
-      type: DataTypes.ENUM('pdf', 'json'),
-      defaultValue: 'pdf'
-    },
-    userComments: {
-      type: DataTypes.TEXT,
-      allowNull: true
+      type: DataTypes.ENUM('full', 'summary', 'technical'),
+      defaultValue: 'full'
     },
     metadata: {
       type: DataTypes.JSONB,
-      allowNull: true
+      allowNull: true,
+      comment: 'Additional report metadata, comments, generation options'
     },
-    status: {
-      type: DataTypes.ENUM('generating', 'completed', 'failed'),
-      defaultValue: 'generating'
+    isShared: {
+      type: DataTypes.BOOLEAN,
+      defaultValue: false,
+      comment: 'Whether this report is shared with manager'
     }
   });
 

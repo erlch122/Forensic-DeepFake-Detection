@@ -27,32 +27,36 @@ module.exports = (sequelize, DataTypes) => {
     },
     password: {
       type: DataTypes.STRING,
-      allowNull: true, // Can be null for OAuth users
+      allowNull: true, // Can be null for now
       validate: {
         len: [6, 255]
       }
     },
     role: {
-      type: DataTypes.ENUM('analyst', 'admin'),
+      type: DataTypes.ENUM('analyst', 'manager', 'admin'),
       defaultValue: 'analyst',
       allowNull: false
+    },
+    managerId: {
+      type: DataTypes.UUID,
+      allowNull: true,
+      references: {
+        model: 'Users',
+        key: 'id'
+      }
+    },
+    groupName: {
+      type: DataTypes.STRING,
+      allowNull: true,
+      comment: 'Group name for manager oversight'
+    },
+    isActive: {
+      type: DataTypes.BOOLEAN,
+      defaultValue: true
     },
     isVerified: {
       type: DataTypes.BOOLEAN,
       defaultValue: false
-    },
-    googleId: {
-      type: DataTypes.STRING,
-      allowNull: true,
-      unique: true
-    },
-    mfaEnabled: {
-      type: DataTypes.BOOLEAN,
-      defaultValue: false
-    },
-    mfaSecret: {
-      type: DataTypes.STRING,
-      allowNull: true
     },
     resetPasswordToken: {
       type: DataTypes.STRING,
@@ -85,6 +89,17 @@ module.exports = (sequelize, DataTypes) => {
     }
   });
 
+  // Manager-Analyst relationship
+  User.hasMany(User, { 
+    foreignKey: 'managerId', 
+    as: 'analysts',
+    scope: { role: 'analyst' }
+  });
+  User.belongsTo(User, { 
+    foreignKey: 'managerId', 
+    as: 'manager'
+  });
+
   User.prototype.validatePassword = async function(password) {
     if (!this.password) return false;
     return await bcrypt.compare(password, this.password);
@@ -93,7 +108,6 @@ module.exports = (sequelize, DataTypes) => {
   User.prototype.toJSON = function() {
     const values = { ...this.get() };
     delete values.password;
-    delete values.mfaSecret;
     delete values.resetPasswordToken;
     delete values.refreshToken;
     return values;

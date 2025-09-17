@@ -34,9 +34,23 @@ module.exports = (sequelize, DataTypes) => {
       allowNull: false
     },
     caseId: {
+      type: DataTypes.UUID, 
+      allowNull: false,
+      references: {
+        model: 'Cases',
+        key: 'id'
+      }
+    },
+    humanCaseId: {
       type: DataTypes.STRING,
-      allowNull: true,
-      unique: true
+      allowNull: false,
+      comment: 'Human-readable case ID for easy reference'
+    },
+    uploadOrder: {
+      type: DataTypes.INTEGER,
+      allowNull: false,
+      defaultValue: 1,
+      comment: 'Order of upload within a case'
     },
     status: {
       type: DataTypes.ENUM('pending', 'processing', 'completed', 'failed'),
@@ -62,6 +76,8 @@ module.exports = (sequelize, DataTypes) => {
       type: DataTypes.INTEGER, // in milliseconds
       allowNull: true
     }
+  }, {
+    tableName: 'Uploads'
   });
 
   return Upload;

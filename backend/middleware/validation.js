@@ -24,11 +24,6 @@ const loginValidation = [
   body('password')
     .notEmpty()
     .withMessage('Password is required'),
-  body('mfaToken')
-    .optional()
-    .isLength({ min: 6, max: 6 })
-    .isNumeric()
-    .withMessage('MFA token must be 6 digits')
 ];
 
 const passwordResetRequestValidation = [
@@ -46,13 +41,6 @@ const passwordResetValidation = [
     .isLength({ min: 8 })
     .matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]/)
     .withMessage('Password must be at least 8 characters with uppercase, lowercase, number, and special character')
-];
-
-const mfaTokenValidation = [
-  body('token')
-    .isLength({ min: 6, max: 6 })
-    .isNumeric()
-    .withMessage('MFA token must be 6 digits')
 ];
 
 const { validationResult } = require('express-validator');
@@ -74,6 +62,5 @@ module.exports = {
   loginValidation,
   passwordResetRequestValidation,
   passwordResetValidation,
-  mfaTokenValidation,
   handleValidationErrors
 };
