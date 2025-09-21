@@ -11,10 +11,14 @@ logs/
 # Runtime data
 *.pid
 
+# Test output
+test_output.json
+
 # Uploaded files and generated reports
-uploads/*
+uploads/
 !uploads/.gitkeep
-reports/*
+uploads/temp/
+reports/
 !reports/.gitkeep
 
 # OS generated files

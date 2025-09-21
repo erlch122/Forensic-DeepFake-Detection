@@ -2,19 +2,18 @@ const express = require('express');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
-const speakeasy = require('speakeasy');
-const QRCode = require('qrcode');
-const passport = require('passport');
-const { body, validationResult } = require('express-validator');
-const { User } = require('../models');
+const { body, query, param, validationResult } = require('express-validator');
+const { User, Case, Upload, Report } = require('../models');
 const { generateTokens, verifyRefreshToken } = require('../utils/jwt');
-const { authenticateToken } = require('../middleware/auth');
-const { sendEmail } = require('../utils/email');
-const { sendPasswordResetEmail } = require('../utils/email');
+const { authenticateToken, requireRole } = require('../middleware/auth');
+const { sendEmail, sendPasswordResetEmail } = require('../utils/email');
 
 const router = express.Router();
 
-// Validation middleware
+// ============================================================================
+// VALIDATION MIDDLEWARE
+// ============================================================================
+
 const registerValidation = [
   body('username')
     .trim()
@@ -26,9 +25,25 @@ const registerValidation = [
     .normalizeEmail()
     .withMessage('Please provide a valid email'),
   body('password')
-    .isLength({ min: 6 })
-    .matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/)
-    .withMessage('Password must be at least 6 characters with uppercase, lowercase, and number')
+    .isLength({ min: 8 })
+    .matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]/)
+    .withMessage('Password must be at least 8 characters with uppercase, lowercase, number, and special character')
+];
+
+const adminCreateUserValidation = [
+  ...registerValidation,
+  body('role')
+    .isIn(['analyst', 'manager', 'admin'])
+    .withMessage('Role must be analyst, manager, or admin'),
+  body('managerId')
+    .optional()
+    .isUUID()
+    .withMessage('Manager ID must be a valid UUID'),
+  body('groupName')
+    .optional()
+    .trim()
+    .isLength({ max: 100 })
+    .withMessage('Group name too long')
 ];
 
 const loginValidation = [
@@ -53,7 +68,11 @@ const handleValidationErrors = (req, res, next) => {
   next();
 };
 
-// POST /api/auth/register
+// ============================================================================
+// PUBLIC AUTHENTICATION ROUTES
+// ============================================================================
+
+// POST /api/auth/register - Self-registration (analyst only)
 router.post('/register', registerValidation, handleValidationErrors, async (req, res) => {
   try {
     const { username, email, password } = req.body;
@@ -74,27 +93,26 @@ router.post('/register', registerValidation, handleValidationErrors, async (req,
       });
     }
 
-    // Create new user
+    // Self-registration always creates analyst role
     const user = await User.create({
       username,
       email,
-      password
+      password,
+      role: 'analyst' // Force role to analyst
     });
 
-    // Generate tokens
-    const { accessToken, refreshToken } = generateTokens(user.id);
-
-    // Save refresh token
-    user.refreshToken = refreshToken;
+    // Generate tokens for immediate login
+    const tokens = generateTokens(user.id);
+    user.refreshToken = tokens.refreshToken;
     await user.save();
 
-    // Send welcome email (optional)
+    // Send welcome email (non-blocking)
     try {
       await sendEmail({
         to: email,
         subject: 'Welcome to Deepfake Detection System',
-        text: `Welcome ${username}! Your account has been created successfully.`,
-        html: `<h1>Welcome ${username}!</h1><p>Your account has been created successfully.</p>`
+        text: `Welcome ${username}! Your analyst account has been created successfully.`,
+        html: `<h2>Welcome ${username}!</h2><p>Your analyst account has been created successfully.</p>`
       });
     } catch (emailError) {
       console.error('Welcome email failed:', emailError);
@@ -104,8 +122,8 @@ router.post('/register', registerValidation, handleValidationErrors, async (req,
     res.status(201).json({
       message: 'User registered successfully',
       user: user.toJSON(),
-      accessToken,
-      refreshToken
+      accessToken: tokens.accessToken,
+      refreshToken: tokens.refreshToken
     });
 
   } catch (error) {
@@ -117,7 +135,7 @@ router.post('/register', registerValidation, handleValidationErrors, async (req,
 // POST /api/auth/login
 router.post('/login', loginValidation, handleValidationErrors, async (req, res) => {
   try {
-    const { identifier, password, mfaToken } = req.body;
+    const { identifier, password } = req.body;
 
     // Find user by email or username
     const user = await User.findOne({
@@ -125,33 +143,13 @@ router.post('/login', loginValidation, handleValidationErrors, async (req, res) 
         [require('sequelize').Op.or]: [
           { email: identifier },
           { username: identifier }
-        ]
+        ],
+        isActive: true
       }
     });
 
     if (!user || !(await user.validatePassword(password))) {
       return res.status(401).json({ error: 'Invalid credentials' });
-    }
-
-    // Check if MFA is enabled
-    if (user.mfaEnabled) {
-      if (!mfaToken) {
-        return res.status(200).json({ 
-          requiresMFA: true,
-          message: 'MFA token required'
-        });
-      }
-
-      // Verify MFA token
-      const verified = speakeasy.totp.verify({
-        secret: user.mfaSecret,
-        encoding: 'base32',
-        token: mfaToken
-      });
-
-      if (!verified) {
-        return res.status(401).json({ error: 'Invalid MFA token' });
-      }
     }
 
     // Update last login
@@ -162,9 +160,19 @@ router.post('/login', loginValidation, handleValidationErrors, async (req, res) 
     user.refreshToken = refreshToken;
     await user.save();
 
+    // Include manager info for analysts
+    let managerInfo = null;
+    if (user.role === 'analyst' && user.managerId) {
+      const manager = await User.findByPk(user.managerId, {
+        attributes: ['id', 'username', 'email', 'groupName']
+      });
+      managerInfo = manager;
+    }
+
     res.json({
       message: 'Login successful',
       user: user.toJSON(),
+      manager: managerInfo,
       accessToken,
       refreshToken
     });
@@ -184,15 +192,13 @@ router.post('/refresh', async (req, res) => {
       return res.status(401).json({ error: 'Refresh token required' });
     }
 
-    // Verify refresh token
     const decoded = verifyRefreshToken(refreshToken);
     const user = await User.findByPk(decoded.userId);
 
-    if (!user || user.refreshToken !== refreshToken) {
+    if (!user || user.refreshToken !== refreshToken || !user.isActive) {
       return res.status(401).json({ error: 'Invalid refresh token' });
     }
 
-    // Generate new tokens
     const tokens = generateTokens(user.id);
     user.refreshToken = tokens.refreshToken;
     await user.save();
@@ -211,10 +217,8 @@ router.post('/refresh', async (req, res) => {
 // POST /api/auth/logout
 router.post('/logout', authenticateToken, async (req, res) => {
   try {
-    // Clear refresh token
     req.user.refreshToken = null;
     await req.user.save();
-
     res.json({ message: 'Logged out successfully' });
   } catch (error) {
     console.error('Logout error:', error);
@@ -222,25 +226,23 @@ router.post('/logout', authenticateToken, async (req, res) => {
   }
 });
 
+// ============================================================================
+// PASSWORD RESET ROUTES
+// ============================================================================
+
 // POST /api/auth/forgot-password
 router.post('/forgot-password', [
   body('email').isEmail().normalizeEmail().withMessage('Valid email required')
-], async (req, res) => {
+], handleValidationErrors, async (req, res) => {
   try {
-    const errors = validationResult(req);
-    if (!errors.isEmpty()) {
-      return res.status(400).json({ error: 'Invalid email', details: errors.array() });
-    }
-
     const { email } = req.body;
-    const user = await User.findOne({ where: { email } });
+    const user = await User.findOne({ where: { email, isActive: true } });
 
     // Always return success to prevent email enumeration
     if (!user) {
       return res.json({ message: 'If the email exists, a reset link has been sent' });
     }
 
-    // Generate reset token
     const resetToken = crypto.randomBytes(32).toString('hex');
     const resetExpires = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
 
@@ -248,7 +250,6 @@ router.post('/forgot-password', [
     user.resetPasswordExpires = resetExpires;
     await user.save();
 
-    // Send reset email
     try {
       await sendPasswordResetEmail(email, resetToken, user.username);
     } catch (emailError) {
@@ -272,13 +273,8 @@ router.post('/reset-password', [
   body('token').notEmpty().withMessage('Reset token required'),
   body('password').isLength({ min: 8 }).matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])/)
     .withMessage('Password must be at least 8 characters with uppercase, lowercase, number, and special character')
-], async (req, res) => {
+], handleValidationErrors, async (req, res) => {
   try {
-    const errors = validationResult(req);
-    if (!errors.isEmpty()) {
-      return res.status(400).json({ error: 'Validation failed', details: errors.array() });
-    }
-
     const { token, password } = req.body;
 
     const user = await User.findOne({
@@ -292,11 +288,11 @@ router.post('/reset-password', [
       return res.status(400).json({ error: 'Invalid or expired reset token' });
     }
 
-    // Update password
-    user.password = password; // Will be hashed by the beforeUpdate hook
+    // Update password and clear reset tokens
+    user.password = password; // Will be hashed by beforeUpdate hook
     user.resetPasswordToken = null;
     user.resetPasswordExpires = null;
-    user.refreshToken = null; // Invalidate existing sessions
+    user.refreshToken = null; // Force re-login
     await user.save();
 
     res.json({ message: 'Password reset successful' });
@@ -306,143 +302,407 @@ router.post('/reset-password', [
   }
 });
 
-// Google OAuth routes
-router.get('/google', passport.authenticate('google', {
-  scope: ['profile', 'email']
-}));
+// ============================================================================
+// ADMIN USER MANAGEMENT ROUTES
+// ============================================================================
 
-router.get('/google/callback', 
-  passport.authenticate('google', { session: false, failureRedirect: '/login' }),
+// GET /api/auth/users - List all users (admin only)
+router.get('/users', 
+  authenticateToken, 
+  requireRole(['admin']),
+  [
+    query('page').optional().isInt({ min: 1 }),
+    query('limit').optional().isInt({ min: 1, max: 100 }),
+    query('role').optional().isIn(['analyst', 'manager', 'admin']),
+    query('search').optional().trim().isLength({ max: 100 }),
+    query('isActive').optional().isBoolean()
+  ],
   async (req, res) => {
     try {
-      // Generate tokens for the authenticated user
-      const { accessToken, refreshToken } = generateTokens(req.user.id);
-      
-      // Save refresh token
-      req.user.refreshToken = refreshToken;
-      req.user.lastLogin = new Date();
-      await req.user.save();
+      const errors = validationResult(req);
+      if (!errors.isEmpty()) {
+        return res.status(400).json({ error: 'Validation failed', details: errors.array() });
+      }
 
-      // Redirect to frontend with tokens
-      const redirectUrl = `${process.env.FRONTEND_URL}/auth/success?token=${accessToken}&refresh=${refreshToken}`;
-      res.redirect(redirectUrl);
+      const { page = 1, limit = 20, role, search, isActive } = req.query;
+      const offset = (page - 1) * limit;
+
+      let whereClause = {};
+      if (role) whereClause.role = role;
+      if (isActive !== undefined) whereClause.isActive = isActive === 'true';
+      if (search) {
+        whereClause[require('sequelize').Op.or] = [
+          { username: { [require('sequelize').Op.iLike]: `%${search}%` } },
+          { email: { [require('sequelize').Op.iLike]: `%${search}%` } },
+          { groupName: { [require('sequelize').Op.iLike]: `%${search}%` } }
+        ];
+      }
+
+      const { count, rows } = await User.findAndCountAll({
+        where: whereClause,
+        include: [
+          {
+            model: User,
+            as: 'manager',
+            attributes: ['id', 'username', 'email']
+          },
+          {
+            model: User,
+            as: 'analysts',
+            attributes: ['id', 'username', 'email']
+          }
+        ],
+        order: [['createdAt', 'DESC']],
+        limit: parseInt(limit),
+        offset
+      });
+
+      res.json({
+        users: rows.map(user => user.toJSON()),
+        pagination: {
+          total: count,
+          page: parseInt(page),
+          limit: parseInt(limit),
+          totalPages: Math.ceil(count / limit)
+        }
+      });
+
     } catch (error) {
-      console.error('Google OAuth callback error:', error);
-      res.redirect(`${process.env.FRONTEND_URL}/auth/error`);
+      console.error('Users list error:', error);
+      res.status(500).json({ error: 'Failed to fetch users' });
     }
   }
 );
 
-// MFA Setup Routes
-router.post('/mfa/setup', authenticateToken, async (req, res) => {
+// POST /api/auth/admin/create-user - Admin creates users with roles
+router.post('/admin/create-user', 
+  authenticateToken,
+  requireRole(['admin']),
+  adminCreateUserValidation,
+  handleValidationErrors,
+  async (req, res) => {
+    try {
+      const { username, email, password, role, managerId, groupName } = req.body;
+
+      // Check if user already exists
+      const existingUser = await User.findOne({
+        where: {
+          [require('sequelize').Op.or]: [
+            { email },
+            { username }
+          ]
+        }
+      });
+
+      if (existingUser) {
+        return res.status(400).json({
+          error: existingUser.email === email ? 'Email already registered' : 'Username already taken'
+        });
+      }
+
+      // Validate manager assignment if provided
+      if (managerId) {
+        const manager = await User.findOne({
+          where: { id: managerId, role: 'manager', isActive: true }
+        });
+        if (!manager) {
+          return res.status(400).json({ error: 'Invalid manager ID - manager not found or inactive' });
+        }
+      }
+
+      // Create new user with admin-specified role
+      const user = await User.create({
+        username,
+        email,
+        password,
+        role,
+        managerId,
+        groupName
+      });
+
+      // Send welcome email (non-blocking)
+      try {
+        await sendEmail({
+          to: email,
+          subject: 'Deepfake Detection System - Account Created',
+          text: `Welcome ${username}! Your account has been created by an administrator. Role: ${role}. Please log in with your credentials.`,
+          html: `
+            <h2>Account Created</h2>
+            <p>Hello ${username},</p>
+            <p>Your account has been created by an administrator.</p>
+            <p><strong>Role:</strong> ${role}</p>
+            <p><strong>Username:</strong> ${username}</p>
+            <p>Please log in using your credentials.</p>
+          `
+        });
+      } catch (emailError) {
+        console.error('Welcome email failed:', emailError);
+      }
+
+      res.status(201).json({
+        message: 'User created successfully',
+        user: user.toJSON()
+      });
+
+    } catch (error) {
+      console.error('User creation error:', error);
+      res.status(500).json({ error: 'User creation failed' });
+    }
+  }
+);
+
+// PUT /api/auth/users/:userId - Update user (admin only)
+router.put('/users/:userId',
+  authenticateToken,
+  requireRole(['admin']),
+  [
+    body('role').optional().isIn(['analyst', 'manager', 'admin']),
+    body('managerId').optional().custom((value) => {
+      // Allow null/undefined or valid UUID
+      if (value === null || value === undefined || value === '') return true;
+      return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+    }).withMessage('Manager ID must be a valid UUID or null'),
+    body('groupName').optional().trim().isLength({ max: 100 }),
+    body('isActive').optional().isBoolean()
+  ],
+  handleValidationErrors,
+  async (req, res) => {
+    try {
+      const { userId } = req.params;
+      const { role, managerId, groupName, isActive } = req.body;
+
+      const user = await User.findByPk(userId);
+      if (!user) {
+        return res.status(404).json({ error: 'User not found' });
+      }
+
+      // Prevent admin from deactivating themselves
+      if (user.id === req.user.id && isActive === false) {
+        return res.status(400).json({ error: 'Cannot deactivate your own account' });
+      }
+
+      // Validate manager assignment
+      if (managerId) {
+        const manager = await User.findOne({
+          where: { id: managerId, role: 'manager', isActive: true }
+        });
+        if (!manager) {
+          return res.status(400).json({ error: 'Invalid manager ID - manager not found or inactive' });
+        }
+      }
+
+      // Build update object
+      const updateData = {};
+      if (role !== undefined) updateData.role = role;
+      if (managerId !== undefined) updateData.managerId = managerId || null; // Handle empty string as null
+      if (groupName !== undefined) updateData.groupName = groupName;
+      if (isActive !== undefined) updateData.isActive = isActive;
+
+      // Update user
+      await user.update(updateData);
+
+      res.json({
+        message: 'User updated successfully',
+        user: user.toJSON()
+      });
+
+    } catch (error) {
+      console.error('User update error:', error);
+      res.status(500).json({ error: 'Failed to update user' });
+    }
+  }
+);
+
+// DELETE /api/auth/users/:userId - Deactivate user (admin only)
+router.delete('/users/:userId',
+  authenticateToken,
+  requireRole(['admin']),
+  async (req, res) => {
+    try {
+      const { userId } = req.params;
+      
+      if (userId === req.user.id) {
+        return res.status(400).json({ error: 'Cannot delete your own account' });
+      }
+
+      const user = await User.findByPk(userId);
+      if (!user) {
+        return res.status(404).json({ error: 'User not found' });
+      }
+
+      // Soft delete by deactivating
+      await user.update({
+        isActive: false,
+        refreshToken: null // Log out user
+      });
+
+      res.json({ message: 'User deactivated successfully' });
+
+    } catch (error) {
+      console.error('User deletion error:', error);
+      res.status(500).json({ error: 'Failed to deactivate user' });
+    }
+  }
+);
+
+// GET /api/auth/managers - Get all active managers (for assignment)
+router.get('/managers',
+  authenticateToken,
+  requireRole(['admin']),
+  async (req, res) => {
+    try {
+      const managers = await User.findAll({
+        where: { role: 'manager', isActive: true },
+        attributes: ['id', 'username', 'email', 'groupName'],
+        order: [['username', 'ASC']]
+      });
+
+      res.json({ managers });
+
+    } catch (error) {
+      console.error('Managers list error:', error);
+      res.status(500).json({ error: 'Failed to fetch managers' });
+    }
+  }
+);
+
+// ============================================================================
+// USER PROFILE ROUTES
+// ============================================================================
+
+// GET /api/auth/profile - Get current user profile
+router.get('/profile', authenticateToken, async (req, res) => {
   try {
-    if (req.user.mfaEnabled) {
-      return res.status(400).json({ error: 'MFA already enabled' });
+    let profile = req.user.toJSON();
+
+    // Add manager info for analysts
+    if (req.user.role === 'analyst' && req.user.managerId) {
+      const manager = await User.findByPk(req.user.managerId, {
+        attributes: ['id', 'username', 'email', 'groupName']
+      });
+      profile.manager = manager;
     }
 
-    const { generateMFASecret, generateQRCode } = require('../utils/mfa');
-    const secret = generateMFASecret(req.user.username);
-    
-    // Generate QR code
-    const qrCode = await generateQRCode(secret.base32, req.user.username);
+    // Add analyst count for managers
+    if (req.user.role === 'manager') {
+      const analystCount = await User.count({
+        where: { managerId: req.user.id, isActive: true }
+      });
+      profile.analystCount = analystCount;
+    }
 
-    // Store secret temporarily (not enabled yet)
-    req.user.mfaSecret = secret.base32;
-    await req.user.save();
+    res.json({ user: profile });
 
-    res.json({
-      qrCode,
-      secret: secret.base32,
-      backupCodes: [] // Could implement backup codes here
-    });
   } catch (error) {
-    console.error('MFA setup error:', error);
-    res.status(500).json({ error: 'MFA setup failed' });
+    console.error('Profile fetch error:', error);
+    res.status(500).json({ error: 'Failed to fetch profile' });
   }
 });
 
-// Test email route for debugging
-router.post('/test-email', async (req, res) => {
-  try {
-    const { sendTestEmail } = require('../utils/email');
-    await sendTestEmail(req.body.email || process.env.EMAIL_USER);
-    res.json({ message: 'Test email sent successfully' });
-  } catch (error) {
-    console.error('Test email failed:', error);
-    res.status(500).json({ 
-      error: 'Test email failed',
-      details: error.message 
-    });
+// ============================================================================
+// UTILITY ROUTES (for debugging/testing)
+// ============================================================================
+
+// POST /api/auth/test-email - Test email functionality (admin only)
+router.post('/test-email', 
+  authenticateToken, 
+  requireRole(['admin']), 
+  [
+    body('email').optional().isEmail().withMessage('Valid email required')
+  ],
+  async (req, res) => {
+    try {
+      const testEmail = req.body.email || process.env.EMAIL_USER;
+      
+      await sendEmail({
+        to: testEmail,
+        subject: 'Test Email - Deepfake Detection System',
+        text: 'This is a test email from the Deepfake Detection System.',
+        html: '<h1>Test Email</h1><p>This is a test email from the Deepfake Detection System.</p>'
+      });
+      
+      res.json({ message: 'Test email sent successfully', recipient: testEmail });
+    } catch (error) {
+      console.error('Test email failed:', error);
+      res.status(500).json({ 
+        error: 'Test email failed',
+        details: error.message 
+      });
+    }
   }
-});
+);
 
-router.post('/mfa/verify', authenticateToken, [
-  body('token').isLength({ min: 6, max: 6 }).isNumeric()
-], async (req, res) => {
-  try {
-    const errors = validationResult(req);
-    if (!errors.isEmpty()) {
-      return res.status(400).json({ error: 'Invalid MFA token format' });
+// POST /api/auth/admin/reset-password/:userId - Admin resets user password
+router.post('/admin/reset-password/:userId',
+  authenticateToken,
+  requireRole(['admin']),
+  [
+    param('userId').isUUID(),
+    body('newPassword').isLength({ min: 8 }).matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])/)
+  ],
+  handleValidationErrors,
+  async (req, res) => {
+    try {
+      const { userId } = req.params;
+      const { newPassword } = req.body;
+
+      const user = await User.findByPk(userId);
+      if (!user) {
+        return res.status(404).json({ error: 'User not found' });
+      }
+
+      await user.update({
+        password: newPassword,
+        refreshToken: null // Force re-login
+      });
+
+      res.json({ message: 'Password reset successfully' });
+
+    } catch (error) {
+      console.error('Admin password reset error:', error);
+      res.status(500).json({ error: 'Failed to reset password' });
     }
-
-    const { token } = req.body;
-    const { verifyMFAToken } = require('../utils/mfa');
-
-    if (!req.user.mfaSecret) {
-      return res.status(400).json({ error: 'MFA not set up' });
-    }
-
-    const verified = verifyMFAToken(req.user.mfaSecret, token);
-    
-    if (!verified) {
-      return res.status(400).json({ error: 'Invalid MFA token' });
-    }
-
-    // Enable MFA
-    req.user.mfaEnabled = true;
-    await req.user.save();
-
-    res.json({ message: 'MFA enabled successfully' });
-  } catch (error) {
-    console.error('MFA verification error:', error);
-    res.status(500).json({ error: 'MFA verification failed' });
   }
-});
+);
 
-router.post('/mfa/disable', authenticateToken, [
-  body('password').notEmpty().withMessage('Password required to disable MFA')
-], async (req, res) => {
-  try {
-    const errors = validationResult(req);
-    if (!errors.isEmpty()) {
-      return res.status(400).json({ error: 'Password required' });
+// GET /api/auth/admin/stats - System statistics  
+router.get('/admin/stats',
+  authenticateToken,
+  requireRole(['admin']),
+  async (req, res) => {
+    try {
+      const [
+        totalUsers,
+        activeUsers,
+        totalCases,
+        activeCases,
+        totalUploads,
+        completedAnalyses,
+        totalReports,
+        deepfakeDetections
+      ] = await Promise.all([
+        User.count(),
+        User.count({ where: { isActive: true } }),
+        Case.count(),
+        Case.count({ where: { status: 'active' } }),
+        Upload.count(),
+        Upload.count({ where: { status: 'completed' } }),
+        Report.count(),
+        Upload.count({ where: { isDeepfake: true, status: 'completed' } })
+      ]);
+
+      res.json({
+        users: { total: totalUsers, active: activeUsers, inactive: totalUsers - activeUsers },
+        cases: { total: totalCases, active: activeCases, closed: totalCases - activeCases },
+        uploads: { total: totalUploads, completed: completedAnalyses, pending: totalUploads - completedAnalyses },
+        reports: { total: totalReports },
+        detections: { deepfakes: deepfakeDetections, authentic: completedAnalyses - deepfakeDetections }
+      });
+    } catch (error) {
+      console.error('Admin stats error:', error);
+      res.status(500).json({ error: 'Failed to fetch statistics' });
     }
-
-    const { password } = req.body;
-
-    if (!(await req.user.validatePassword(password))) {
-      return res.status(401).json({ error: 'Invalid password' });
-    }
-
-    req.user.mfaEnabled = false;
-    req.user.mfaSecret = null;
-    await req.user.save();
-
-    res.json({ message: 'MFA disabled successfully' });
-  } catch (error) {
-    console.error('MFA disable error:', error);
-    res.status(500).json({ error: 'Failed to disable MFA' });
   }
-});
-
-// Get current user profile
-router.get('/profile', authenticateToken, (req, res) => {
-  res.json({
-    user: req.user.toJSON(),
-    mfaEnabled: req.user.mfaEnabled
-  });
-});
-
-
+);
 
 module.exports = router;
