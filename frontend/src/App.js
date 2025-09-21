@@ -1,18 +1,19 @@
 import React, { useState } from "react";
-import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
+import { BrowserRouter as Router, Routes, Route, Navigate } from "react-router-dom";
 
 // Pages and Components
 import UploadPage from "./UploadPage";                     // Main upload page
 import HelpDocumentation from "./components/HelpDocumentations"; // Help & documentation page
 import UserProfile from "./components/UserProfile";       // User profile view
 import EditProfile from "./components/EditProfile";       // Edit profile form
+import Login from "./pages/Login";
+import Signup from "./pages/Signup";
+import Dashboard from "./pages/Dashboard";
+import ProtectedRoute from "./ProtectedRoute";
 
-/**
- * App Component
- * -------------
- * Root component that sets up routing for the application.
- * Maintains shared user state to be passed between profile pages.
- */
+import "./index.css";
+import "./App.css";
+
 function App() {
   // Shared state for user profile information
   const [user, setUser] = useState({
@@ -30,23 +31,63 @@ function App() {
 
   return (
     <Router>
-      <div className="App">
-        <Routes>
-          {/* Home & Upload */}
-          <Route path="/" element={<UploadPage />} />
-          <Route path="/upload" element={<UploadPage />} />
+      <Routes>
+        {/* Landing: send users to login */}
+        <Route path="/" element={<Navigate to="/login" replace />} />
 
-          {/* Help and Documentation */}
-          <Route path="/help" element={<HelpDocumentation />} />
+        {/* Public routes */}
+        <Route path="/login" element={<Login />} />
+        <Route path="/signup" element={<Signup />} />
 
-          {/* User Profile Pages */}
-          <Route path="/profile" element={<UserProfile user={user} />} />
-          <Route
-            path="/edit-profile"
-            element={<EditProfile user={user} setUser={setUser} />}
-          />
-        </Routes>
-      </div>
+        {/* Protected routes */}
+        <Route
+          path="/upload"
+          element={
+            <ProtectedRoute>
+              <UploadPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/dashboard"
+          element={
+            <ProtectedRoute>
+              <Dashboard />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* Help and Documentation */}
+        <Route
+          path="/help"
+          element={
+            <ProtectedRoute>
+              <HelpDocumentation />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* User Profile Pages */}
+        <Route
+          path="/profile"
+          element={
+            <ProtectedRoute>
+              <UserProfile user={user} />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/edit-profile"
+          element={
+            <ProtectedRoute>
+              <EditProfile user={user} setUser={setUser} />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* Fallback */}
+        <Route path="*" element={<Navigate to="/login" replace />} />
+      </Routes>
     </Router>
   );
 }
