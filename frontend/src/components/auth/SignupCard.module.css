@@ -1,0 +1,185 @@
+:root{
+  --bg-input: #f3f3f5;       /* input fill (matches screenshot) */
+  --bd-input: #d0d5dd;       /* default border */
+  --bd-focus: #9ca3af;       /* gray focus border */
+  --ring-focus: rgba(156,163,175,.35); /* gray ring */
+  --text: #111827;           /* field text */
+  --muted: #667085;
+  --navy: #0c1025;
+}
+
+/* Reset page margin + give the page a full-height box to center within */
+html, body, #root {
+  height: 100%;
+}
+body {
+  margin: 0; /* <-- important */
+}
+
+/* Center the card */
+.container {
+  min-height: 100dvh;                 /* full viewport height (handles mobile chrome) */
+  display: grid;                      /* simplest centering */
+  place-items: center;                /* centers both axes */
+  padding: 2rem;
+
+  /* put your background here so it spans the full viewport */
+  background: radial-gradient(1200px 600px at 80% -10%, #dfe8ff 0%, rgba(223,232,255,0) 60%),
+              radial-gradient(800px 400px at -10% 110%, #eef2ff 0%, rgba(238,242,255,0) 60%),
+              #f7f9fe;
+}
+
+/* Your existing card styles can stay as-is */
+.card {
+  width: 100%;
+  max-width: 640px;
+  background: #fff;
+  border-radius: 20px;
+  padding: 2rem;
+  box-shadow: 0 10px 30px rgba(16,24,40,.10);
+}
+
+/* Card */
+.card{
+  width:100%;
+  max-width: 640px;                /* wider like screenshot */
+  background:#fff;
+  border-radius: 20px;
+  padding: 2rem;
+  box-shadow: 0 10px 30px rgba(16,24,40,.10);
+}
+
+/* Headings */
+.title{ text-align:center; margin:.25rem 0; font-size:1.8rem; font-weight:700; color:#0f172a; }
+.sub{ text-align:center; margin:0 0 1.5rem; color:var(--muted); }
+
+/* Layout */
+.form{ display:grid; gap:1rem; }
+.row2{ display:grid; grid-template-columns:1fr 1fr; gap:1rem; }
+@media (max-width: 640px){ .row2{ grid-template-columns:1fr; } }
+
+.label{ font-size:.9rem; color:#344054; display:grid; gap:.45rem; }
+
+/* Input (email, text, password, select) */
+.input{
+  box-sizing:border-box;
+  width:100%;
+  height: 44px;                           /* consistent height */
+  padding: 0 .9rem;                        /* base padding */
+  border:1px solid var(--bd-input);
+  border-radius: 10px;
+  background: var(--bg-input);
+  color: var(--text);
+  font-size:1rem;
+  transition: border-color .15s, box-shadow .15s, background .15s;
+}
+
+/* Left-icon + right-eye pattern */
+.inputGroup{ position:relative; }
+.inputIcon{
+  position:absolute; left:.75rem; top:50%; transform:translateY(-50%);
+  color:#98a2b3; pointer-events:none; display:grid; place-items:center;
+}
+
+/* default: no extra left/right padding */
+.inputGroup .input {
+  padding: 0 .9rem;
+}
+
+/* add space on the right only if the eye button exists */
+.inputGroup:has(.eye) .input {
+  padding-right: 2.3rem;
+}
+
+/* add space on the left only if a left icon exists */
+.inputGroup.hasLeftIcon .input {
+  padding-left: 2.3rem;
+}
+
+
+/* Eye button (no hover bubble, no focus ring) */
+.eye{
+  position:absolute; right:.6rem; top:50%; transform:translateY(-50%);
+  width:24px; height:24px; padding:0; background:transparent; border:none;
+  display:flex; align-items:center; justify-content:center;
+  cursor:pointer; outline:none;
+}
+.eye img{ width:20px; height:20px; pointer-events:none; }
+.eye:hover, .eye:focus, .eye:active{ background:transparent; box-shadow:none; outline:none; }
+
+/* Focus = gray, not blue; keep same fill */
+.input:focus{
+  background: var(--bg-input);
+  border-color: var(--bd-focus);
+  box-shadow: 0 0 0 3px var(--ring-focus);
+  outline:none;
+}
+
+/* Select to look like the inputs */
+.select{
+  appearance:none; -webkit-appearance:none; -moz-appearance:none;
+  background: var(--bg-input) url("data:image/svg+xml,%3Csvg viewBox='0 0 20 20' fill='none' stroke='%2398a2b3' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M6 8l4 4 4-4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right .7rem center/16px;
+  border:1px solid var(--bd-input);
+  border-radius:10px; height:44px; padding:0 2.2rem 0 .9rem; color:var(--text);
+}
+.select:focus{ border-color: var(--bd-focus); box-shadow: 0 0 0 3px var(--ring-focus); }
+
+/* Checkbox row spacing */
+.checkboxRow{ display:flex; gap:.6rem; align-items:flex-start; color:var(--text); }
+
+/* Error */
+.error {
+  color: #b42318;
+  background: #fef3f2;
+  border: 1px solid #fecdca;
+  border-radius: 10px;
+  padding: 0.65rem 0.8rem;
+  font-size: 0.92rem;
+  text-align: center;
+}
+
+/* Button (matches screenshot) */
+.button{
+  width:100%; height:46px;
+  border:none; border-radius:10px;
+  background: var(--navy); color:#fff; font-weight:700; font-size:1rem;
+  box-shadow: 0 1px 0 rgba(255,255,255,.05) inset, 0 4px 14px rgba(12,16,37,.25);
+  cursor:pointer; transition:background .15s, transform .02s;
+}
+.button:hover{ background:#0b0f24; }
+.button:active{ transform: translateY(1px); }
+
+/* Helper link at bottom */
+.metaRow{ margin-top:1rem; text-align:center; color:var(--muted); }
+.metaRow a{ color:#0c1025; font-weight:600; text-decoration:none; }
+.metaRow a:hover{ text-decoration:underline; }
+
+/* Autofill (keep same as design) */
+.input:-webkit-autofill,
+.input:-webkit-autofill:hover,
+.input:-webkit-autofill:focus{
+  -webkit-box-shadow: 0 0 0 1000px var(--bg-input) inset !important;
+  -webkit-text-fill-color: var(--text) !important;
+  caret-color: var(--text);
+  transition: background-color 9999s ease-in-out 0s;
+}
+
+/* top badge image replacement */
+.badge {
+  width: 56px;              /* adjust to your preferred size (44–56) */
+  height: 56px;
+  margin: 0 auto 1rem;      /* centers at top middle */
+  background: transparent;  /* remove old dark background */
+  border-radius: 14px;      /* optional rounding */
+  display: block;           /* ensure <img> centers correctly */
+}
+
+.badgeImg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: contain;      /* or 'cover' if you want it to fill */
+  border-radius: 14px;      /* match .badge if you want rounded corners */
+}
+
+
