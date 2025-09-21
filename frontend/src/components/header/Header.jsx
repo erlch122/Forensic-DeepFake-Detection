@@ -1,59 +1,68 @@
 import React from "react";
+import { Link, useLocation } from "react-router-dom";
 import "./Header.css";
 
-// Import icons for the header navigation
+// ===== Icons =====
 import HomeIcon from "./Home.png";
 import UploadIcon from "../UploadComponents/UploadIcon.png";
 import HistoryIcon from "./AnalysisHistory.png";
 import ReportIcon from "./Reports.png";
 import HelpIcon from "./Help.png";
 
+/**
+ * Header Component
+ * ----------------
+ * Renders the top navigation bar including:
+ * - Brand (left side)
+ * - Navigation links (center/right side)
+ * - User profile pill (far right)
+ */
 const Header = () => {
+  const location = useLocation(); // Get current path from React Router
+
+  // Define navigation links for header (excluding profile)
+  const navLinks = [
+    { to: "/", label: "Home", icon: HomeIcon },
+    { to: "/upload", label: "Upload", icon: UploadIcon },
+    { to: "/history", label: "Analysis History", icon: HistoryIcon },
+    { to: "/reports", label: "Reports", icon: ReportIcon },
+    { to: "/help", label: "Help", icon: HelpIcon },
+  ];
+
   return (
     <header className="header">
-      {/* ===== Left Brand Section ===== */}
+      {/* ===== Brand (left side) ===== */}
       <div className="header__brand">
-        {/* Badge with initial */}
         <div className="header__brand-badge">F</div>
-        {/* Brand logo / name */}
         <span className="header__logo">Forensic Deepfake Analyser</span>
       </div>
 
-      {/* ===== Right Navigation Section ===== */}
+      {/* ===== Navigation (right side) ===== */}
       <nav className="header__nav">
-        {/* Home link with icon */}
-        <a href="/">
-          <img src={HomeIcon} alt="Home" />
-          <span>Home</span>
-        </a>
+        {/* Map through navLinks to render each navigation link */}
+        {navLinks.map((link, index) => {
+          const isActive = location.pathname === link.to; // check active route
+          return (
+            <Link
+              key={index}
+              to={link.to}
+              className={isActive ? "active" : ""}
+            >
+              {/* Optional icon (if provided) */}
+              {link.icon && <img src={link.icon} alt={link.label} />}
+              <span>{link.label}</span>
+            </Link>
+          );
+        })}
 
-        {/* Upload button styled as a black pill with icon */}
-        <a href="/upload" className="header__upload-btn">
-          <img src={UploadIcon} alt="Upload" aria-hidden="true" />
-          <span>Upload</span>
-        </a>
-
-        {/* Analysis History link with icon */}
-        <a href="/history">
-          <img src={HistoryIcon} alt="History" />
-          <span>Analysis History</span>
-        </a>
-
-        {/* Reports link with icon */}
-        <a href="/reports">
-          <img src={ReportIcon} alt="Reports" />
-          <span>Reports</span>
-        </a>
-
-        {/* Help link with icon */}
-        <a href="/help">
-          <img src={HelpIcon} alt="Help" />
-          <span>Help</span>
-        </a>
-
-        {/* User pill showing the user's name, no icon */}
+        {/* ===== User Profile Pill (far right) ===== */}
         <div className="header__user">
-          <span>Evelyn Tew</span>
+          <Link
+            to="/profile"
+            className={location.pathname === "/profile" ? "active" : ""}
+          >
+            Evelyn Tew
+          </Link>
         </div>
       </nav>
     </header>
