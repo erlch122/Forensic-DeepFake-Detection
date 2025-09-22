@@ -3,7 +3,7 @@ import React from "react";
 import { Link } from "react-router-dom";
 import "./UserProfile.css";
 import UserIcon from "./UserIcon.png"; // placeholder avatar
-import Header from "./header/Header";  // site header component
+import Header from "../header/Header";  // site header component
 
 /**
  * UserProfile Component

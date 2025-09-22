@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import Header from "./header/Header"; 
+import Header from "../header/Header"; 
 import "./HelpDocumentations.css"; // Styles for Help page
 import { ChevronDown, ChevronUp } from "lucide-react";
 

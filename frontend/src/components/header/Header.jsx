@@ -6,7 +6,6 @@ import "./Header.css";
 import HomeIcon from "./Home.png";
 import UploadIcon from "../UploadComponents/UploadIcon.png";
 import HistoryIcon from "./AnalysisHistory.png";
-import ReportIcon from "./Reports.png";
 import HelpIcon from "./Help.png";
 
 /**
@@ -20,12 +19,11 @@ import HelpIcon from "./Help.png";
 const Header = () => {
   const location = useLocation(); // Get current path from React Router
 
-  // Define navigation links for header (excluding profile)
+  // Define navigation links for header (excluding profile, and no Reports tab)
   const navLinks = [
     { to: "/", label: "Home", icon: HomeIcon },
     { to: "/upload", label: "Upload", icon: UploadIcon },
     { to: "/history", label: "Analysis History", icon: HistoryIcon },
-    { to: "/reports", label: "Reports", icon: ReportIcon },
     { to: "/help", label: "Help", icon: HelpIcon },
   ];
 
@@ -48,7 +46,6 @@ const Header = () => {
               to={link.to}
               className={isActive ? "active" : ""}
             >
-              {/* Optional icon (if provided) */}
               {link.icon && <img src={link.icon} alt={link.label} />}
               <span>{link.label}</span>
             </Link>

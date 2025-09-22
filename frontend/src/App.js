@@ -1,21 +1,21 @@
 import React, { useState } from "react";
-import { BrowserRouter as Router, Routes, Route, Navigate } from "react-router-dom";
+import { Routes, Route, Navigate } from "react-router-dom";
 
-// Pages and Components
-import UploadPage from "./UploadPage";                     // Main upload page
-import HelpDocumentation from "./components/HelpDocumentations"; // Help & documentation page
-import UserProfile from "./components/UserProfile";       // User profile view
-import EditProfile from "./components/EditProfile";       // Edit profile form
+import UploadPage from "./pages/UploadPage";
+import HelpPage from "./pages/HelpPage";
+import UserProfilePage from "./pages/UserProfilePage";
+import EditProfilePage from "./pages/EditProfilePage";
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
 import Dashboard from "./pages/Dashboard";
+
 import ProtectedRoute from "./ProtectedRoute";
+import { AuthProvider } from "./AuthContext";
 
 import "./index.css";
 import "./App.css";
 
 function App() {
-  // Shared state for user profile information
   const [user, setUser] = useState({
     firstName: "Evelyn",
     lastName: "Tew",
@@ -30,16 +30,12 @@ function App() {
   });
 
   return (
-    <Router>
+    <AuthProvider>
       <Routes>
-        {/* Landing: send users to login */}
         <Route path="/" element={<Navigate to="/login" replace />} />
-
-        {/* Public routes */}
         <Route path="/login" element={<Login />} />
         <Route path="/signup" element={<Signup />} />
 
-        {/* Protected routes */}
         <Route
           path="/upload"
           element={
@@ -56,23 +52,19 @@ function App() {
             </ProtectedRoute>
           }
         />
-
-        {/* Help and Documentation */}
         <Route
           path="/help"
           element={
             <ProtectedRoute>
-              <HelpDocumentation />
+              <HelpPage />
             </ProtectedRoute>
           }
         />
-
-        {/* User Profile Pages */}
         <Route
           path="/profile"
           element={
             <ProtectedRoute>
-              <UserProfile user={user} />
+              <UserProfilePage user={user} />
             </ProtectedRoute>
           }
         />
@@ -80,16 +72,15 @@ function App() {
           path="/edit-profile"
           element={
             <ProtectedRoute>
-              <EditProfile user={user} setUser={setUser} />
+              <EditProfilePage user={user} setUser={setUser} />
             </ProtectedRoute>
           }
         />
-
-        {/* Fallback */}
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
-    </Router>
+    </AuthProvider>
   );
 }
 
 export default App;
+
