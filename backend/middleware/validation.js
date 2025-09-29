@@ -12,7 +12,7 @@ const registerValidation = [
     .withMessage('Please provide a valid email'),
   body('password')
     .isLength({ min: 8 })
-    .matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]/)
+    .matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&.#])[A-Za-z\d@$!%*?&.#]+$/)
     .withMessage('Password must be at least 8 characters with uppercase, lowercase, number, and special character')
 ];
 
@@ -24,23 +24,6 @@ const loginValidation = [
   body('password')
     .notEmpty()
     .withMessage('Password is required'),
-];
-
-const passwordResetRequestValidation = [
-  body('email')
-    .isEmail()
-    .normalizeEmail()
-    .withMessage('Please provide a valid email')
-];
-
-const passwordResetValidation = [
-  body('token')
-    .notEmpty()
-    .withMessage('Reset token is required'),
-  body('password')
-    .isLength({ min: 8 })
-    .matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]/)
-    .withMessage('Password must be at least 8 characters with uppercase, lowercase, number, and special character')
 ];
 
 const { validationResult } = require('express-validator');
@@ -56,11 +39,8 @@ const handleValidationErrors = (req, res, next) => {
   next();
 };
 
-
 module.exports = {
   registerValidation,
   loginValidation,
-  passwordResetRequestValidation,
-  passwordResetValidation,
   handleValidationErrors
 };
