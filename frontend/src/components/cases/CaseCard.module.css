@@ -1,0 +1,172 @@
+/* ===============================
+   Page Layout (updated theme)
+   =============================== */
+.cases-page {
+  background-color: #f8f9fa;   /* soft neutral light grey */
+  min-height: 100vh;
+  padding-top: 20px;
+  padding-bottom: 40px;
+}
+
+/* Page container */
+.page-container {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 24px 20px;
+  text-align: left;
+}
+
+/* ===============================
+   Case Cards (high-contrast professional)
+   =============================== */
+.card {
+  background: #ffffff; /* clean white for clarity */
+  border: 1px solid #d0d7de; /* subtle grey border */
+  border-radius: 12px;
+  padding: 20px 18px;
+  margin-bottom: 20px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04); /* soft elevation */
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+/* Hover effect for clarity but not distraction */
+.card:hover {
+  transform: translateY(-2px);
+  border-color: #b6c1ce;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+}
+
+/* Alternate tone for visual rhythm (optional) */
+.card:nth-child(even) {
+  background: #fefefe;
+}
+
+/* ===============================
+   Header row inside each card
+   =============================== */
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* ===============================
+   Typography hierarchy
+   =============================== */
+.title {
+  font-weight: 700;
+  color: #1a1a1a;
+  margin: 6px 0;
+  font-size: 18px;
+}
+
+.subtitle {
+  font-size: 13px;
+  color: #6b7280; /* neutral slate-grey tone */
+  margin-bottom: 12px;
+}
+
+/* ===============================
+   Status / Flag badges
+   =============================== */
+.badge {
+  display: inline-block;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+/* Subtle color cues for statuses (professional, not loud) */
+.badge.open {
+  background: rgba(37, 99, 235, 0.1);
+  color: #1d4ed8;
+  border: 1px solid rgba(37, 99, 235, 0.2);
+}
+
+.badge.closed {
+  background: rgba(16, 185, 129, 0.1);
+  color: #059669;
+  border: 1px solid rgba(16, 185, 129, 0.2);
+}
+
+.badge.flagged {
+  background: rgba(239, 68, 68, 0.1);
+  color: #b91c1c;
+  border: 1px solid rgba(239, 68, 68, 0.2);
+}
+
+/* ===============================
+   Chips (metadata display)
+   =============================== */
+.chips {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.chip {
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: #f3f4f6;
+  border: 1px solid #e5e7eb;
+  font-size: 12.5px;
+  color: #374151;
+}
+
+/* ===============================
+   Actions / Buttons
+   =============================== */
+.actions {
+  margin-top: 14px;
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.btn {
+  background: #ffffff;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  padding: 8px 14px;
+  font-weight: 600;
+  font-size: 14px;
+  color: #111827;
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s, transform 0.1s;
+}
+
+.btn:hover {
+  background: #f3f4f6;
+  border-color: #cbd5e1;
+}
+
+.btn:active {
+  transform: translateY(1px);
+}
+
+/* Subtle accent button variant */
+.btn.brand {
+  background: linear-gradient(90deg, rgba(37, 99, 235, 0.12), rgba(37, 99, 235, 0.08));
+  border-color: rgba(37, 99, 235, 0.3);
+  color: #1e40af;
+}
+
+.btn.brand:hover {
+  background: linear-gradient(90deg, rgba(37, 99, 235, 0.16), rgba(37, 99, 235, 0.10));
+  border-color: rgba(37, 99, 235, 0.4);
+}
+
+/* ===============================
+   Responsive
+   =============================== */
+@media (max-width: 480px) {
+  .title { font-size: 16px; }
+  .chip { font-size: 12px; padding: 5px 9px; }
+  .chips { gap: 6px; }
+  .btn { padding: 8px 12px; font-size: 13px; }
+}
+

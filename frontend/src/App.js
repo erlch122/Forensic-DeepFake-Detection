@@ -9,6 +9,10 @@ import Login from "./pages/Login";
 import Signup from "./pages/Signup";
 import Dashboard from "./pages/Dashboard";
 
+// ⬇️ NEW: cases pages
+import CasesPage from "./pages/CasesPage";
+import CaseDetailPage from "./pages/CaseDetailPage";
+
 import ProtectedRoute from "./ProtectedRoute";
 import { AuthProvider } from "./AuthContext";
 
@@ -32,23 +36,25 @@ function App() {
   return (
     <AuthProvider>
       <Routes>
+        {/* Auth */}
         <Route path="/" element={<Navigate to="/login" replace />} />
         <Route path="/login" element={<Login />} />
         <Route path="/signup" element={<Signup />} />
 
-        <Route
-          path="/upload"
-          element={
-            <ProtectedRoute>
-              <UploadPage />
-            </ProtectedRoute>
-          }
-        />
+        {/* Protected: core app */}
         <Route
           path="/dashboard"
           element={
             <ProtectedRoute>
               <Dashboard />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/upload"
+          element={
+            <ProtectedRoute>
+              <UploadPage />
             </ProtectedRoute>
           }
         />
@@ -60,6 +66,29 @@ function App() {
             </ProtectedRoute>
           }
         />
+
+        {/* 🔵 NEW: Analysis History (Cases) */}
+        <Route
+          path="/cases"
+          element={
+            <ProtectedRoute>
+              <CasesPage user={user} />   {/* pass user here */}
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/cases/:id"
+          element={
+            <ProtectedRoute>
+              <CaseDetailPage user={user} /> {/* optional: pass user if needed */}
+            </ProtectedRoute>
+          }
+        />
+
+        {/* Optional: keep old links working */}
+        <Route path="/history" element={<Navigate to="/cases" replace />} />
+
+        {/* Profile */}
         <Route
           path="/profile"
           element={
@@ -76,6 +105,8 @@ function App() {
             </ProtectedRoute>
           }
         />
+
+        {/* Catch-all */}
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
     </AuthProvider>

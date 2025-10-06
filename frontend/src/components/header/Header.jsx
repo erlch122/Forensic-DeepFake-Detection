@@ -20,12 +20,13 @@ const Header = () => {
   const location = useLocation(); // Get current path from React Router
 
   // Define navigation links for header (excluding profile, and no Reports tab)
-  const navLinks = [
-    { to: "/", label: "Home", icon: HomeIcon },
-    { to: "/upload", label: "Upload", icon: UploadIcon },
-    { to: "/history", label: "Analysis History", icon: HistoryIcon },
-    { to: "/help", label: "Help", icon: HelpIcon },
-  ];
+const navLinks = [
+  { to: "/", label: "Home", icon: HomeIcon },
+  { to: "/upload", label: "Upload", icon: UploadIcon },
+  { to: "/cases", label: "Analysis History", icon: HistoryIcon }, // <-- change here
+  { to: "/help", label: "Help", icon: HelpIcon },
+];
+
 
   return (
     <header className="header">
