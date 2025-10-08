@@ -6,13 +6,13 @@ const { body, query, param, validationResult } = require('express-validator');
 const { User, Case, Upload, Report } = require('../models');
 const { generateTokens, verifyRefreshToken } = require('../utils/jwt');
 const { authenticateToken, requireRole } = require('../middleware/auth');
-const { sendEmail, sendPasswordResetEmail } = require('../utils/email');
 
 const router = express.Router();
 
-// ============================================================================
+
+/* ============================================================================
 // VALIDATION MIDDLEWARE
-// ============================================================================
+============================================================================ */
 
 const registerValidation = [
   body('username')
@@ -68,9 +68,10 @@ const handleValidationErrors = (req, res, next) => {
   next();
 };
 
-// ============================================================================
+
+/* ============================================================================
 // PUBLIC AUTHENTICATION ROUTES
-// ============================================================================
+============================================================================ */
 
 // POST /api/auth/register - Self-registration (analyst only)
 router.post('/register', registerValidation, handleValidationErrors, async (req, res) => {
@@ -105,19 +106,6 @@ router.post('/register', registerValidation, handleValidationErrors, async (req,
     const tokens = generateTokens(user.id);
     user.refreshToken = tokens.refreshToken;
     await user.save();
-
-    // Send welcome email (non-blocking)
-    try {
-      await sendEmail({
-        to: email,
-        subject: 'Welcome to Deepfake Detection System',
-        text: `Welcome ${username}! Your analyst account has been created successfully.`,
-        html: `<h2>Welcome ${username}!</h2><p>Your analyst account has been created successfully.</p>`
-      });
-    } catch (emailError) {
-      console.error('Welcome email failed:', emailError);
-      // Don't fail registration if email fails
-    }
 
     res.status(201).json({
       message: 'User registered successfully',
@@ -226,85 +214,9 @@ router.post('/logout', authenticateToken, async (req, res) => {
   }
 });
 
-// ============================================================================
-// PASSWORD RESET ROUTES
-// ============================================================================
-
-// POST /api/auth/forgot-password
-router.post('/forgot-password', [
-  body('email').isEmail().normalizeEmail().withMessage('Valid email required')
-], handleValidationErrors, async (req, res) => {
-  try {
-    const { email } = req.body;
-    const user = await User.findOne({ where: { email, isActive: true } });
-
-    // Always return success to prevent email enumeration
-    if (!user) {
-      return res.json({ message: 'If the email exists, a reset link has been sent' });
-    }
-
-    const resetToken = crypto.randomBytes(32).toString('hex');
-    const resetExpires = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
-
-    user.resetPasswordToken = resetToken;
-    user.resetPasswordExpires = resetExpires;
-    await user.save();
-
-    try {
-      await sendPasswordResetEmail(email, resetToken, user.username);
-    } catch (emailError) {
-      console.error('Password reset email failed:', emailError);
-      // Reset the token if email fails
-      user.resetPasswordToken = null;
-      user.resetPasswordExpires = null;
-      await user.save();
-      return res.status(500).json({ error: 'Failed to send reset email' });
-    }
-
-    res.json({ message: 'If the email exists, a reset link has been sent' });
-  } catch (error) {
-    console.error('Password reset request error:', error);
-    res.status(500).json({ error: 'Password reset request failed' });
-  }
-});
-
-// POST /api/auth/reset-password
-router.post('/reset-password', [
-  body('token').notEmpty().withMessage('Reset token required'),
-  body('password').isLength({ min: 8 }).matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])/)
-    .withMessage('Password must be at least 8 characters with uppercase, lowercase, number, and special character')
-], handleValidationErrors, async (req, res) => {
-  try {
-    const { token, password } = req.body;
-
-    const user = await User.findOne({
-      where: {
-        resetPasswordToken: token,
-        resetPasswordExpires: { [require('sequelize').Op.gt]: new Date() }
-      }
-    });
-
-    if (!user) {
-      return res.status(400).json({ error: 'Invalid or expired reset token' });
-    }
-
-    // Update password and clear reset tokens
-    user.password = password; // Will be hashed by beforeUpdate hook
-    user.resetPasswordToken = null;
-    user.resetPasswordExpires = null;
-    user.refreshToken = null; // Force re-login
-    await user.save();
-
-    res.json({ message: 'Password reset successful' });
-  } catch (error) {
-    console.error('Password reset error:', error);
-    res.status(500).json({ error: 'Password reset failed' });
-  }
-});
-
-// ============================================================================
+/* ============================================================================
 // ADMIN USER MANAGEMENT ROUTES
-// ============================================================================
+============================================================================ */
 
 // GET /api/auth/users - List all users (admin only)
 router.get('/users', 
@@ -419,25 +331,6 @@ router.post('/admin/create-user',
         managerId,
         groupName
       });
-
-      // Send welcome email (non-blocking)
-      try {
-        await sendEmail({
-          to: email,
-          subject: 'Deepfake Detection System - Account Created',
-          text: `Welcome ${username}! Your account has been created by an administrator. Role: ${role}. Please log in with your credentials.`,
-          html: `
-            <h2>Account Created</h2>
-            <p>Hello ${username},</p>
-            <p>Your account has been created by an administrator.</p>
-            <p><strong>Role:</strong> ${role}</p>
-            <p><strong>Username:</strong> ${username}</p>
-            <p>Please log in using your credentials.</p>
-          `
-        });
-      } catch (emailError) {
-        console.error('Welcome email failed:', emailError);
-      }
 
       res.status(201).json({
         message: 'User created successfully',
@@ -566,9 +459,9 @@ router.get('/managers',
   }
 );
 
-// ============================================================================
+/* ============================================================================
 // USER PROFILE ROUTES
-// ============================================================================
+============================================================================ */
 
 // GET /api/auth/profile - Get current user profile
 router.get('/profile', authenticateToken, async (req, res) => {
@@ -599,38 +492,11 @@ router.get('/profile', authenticateToken, async (req, res) => {
   }
 });
 
-// ============================================================================
-// UTILITY ROUTES (for debugging/testing)
-// ============================================================================
 
-// POST /api/auth/test-email - Test email functionality (admin only)
-router.post('/test-email', 
-  authenticateToken, 
-  requireRole(['admin']), 
-  [
-    body('email').optional().isEmail().withMessage('Valid email required')
-  ],
-  async (req, res) => {
-    try {
-      const testEmail = req.body.email || process.env.EMAIL_USER;
-      
-      await sendEmail({
-        to: testEmail,
-        subject: 'Test Email - Deepfake Detection System',
-        text: 'This is a test email from the Deepfake Detection System.',
-        html: '<h1>Test Email</h1><p>This is a test email from the Deepfake Detection System.</p>'
-      });
-      
-      res.json({ message: 'Test email sent successfully', recipient: testEmail });
-    } catch (error) {
-      console.error('Test email failed:', error);
-      res.status(500).json({ 
-        error: 'Test email failed',
-        details: error.message 
-      });
-    }
-  }
-);
+
+/* ============================================================================
+// UTILITY ROUTES (for debugging/testing)
+============================================================================ */
 
 // POST /api/auth/admin/reset-password/:userId - Admin resets user password
 router.post('/admin/reset-password/:userId',
@@ -638,7 +504,7 @@ router.post('/admin/reset-password/:userId',
   requireRole(['admin']),
   [
     param('userId').isUUID(),
-    body('newPassword').isLength({ min: 8 }).matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])/)
+    body('newPassword').isLength({ min: 8 }).matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&.#])[A-Za-z\d@$!%*?&.#]+$/)
   ],
   handleValidationErrors,
   async (req, res) => {
