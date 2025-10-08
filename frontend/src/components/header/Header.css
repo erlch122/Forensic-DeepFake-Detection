@@ -1,88 +1,141 @@
-/* ===== Header Container ===== */
+/* ===============================
+   Header Container
+   =============================== */
 .header {
-  display: flex;                    /* Use flex layout for horizontal alignment */
-  justify-content: space-between;   /* Push brand to left, nav to right */
-  align-items: center;              /* Vertically center items */
-  padding: 12px 20px;               /* Top/bottom 12px, left/right 20px spacing */
-  background: #ffffff;              /* White background */
-  border-bottom: 1px solid #ececec; /* Light grey bottom border */
-  font-family: Arial, sans-serif;   /* Set default font */
+  display: flex;
+  justify-content: space-between;  /* space between brand & navigation */
+  align-items: center;
+  padding: 12px 20px;
+  background: #ffffff;
+  border-bottom: 1px solid #ececec;
+  font-family: Arial, sans-serif;
 }
 
-/* ===== Brand (left side) ===== */
+/* ===============================
+   Brand Section (left side)
+   =============================== */
 .header__brand {
-  display: flex;       /* Flex layout for badge + logo */
-  align-items: center; /* Vertically align badge and text */
-  gap: 10px;           /* Space between badge and logo text */
+  display: flex;
+  align-items: center;
+  gap: 10px; /* space between badge and logo */
 }
 
 .header__brand-badge {
-  width: 24px;                  /* Square badge */
+  width: 24px;
   height: 24px;
-  border-radius: 6px;           /* Rounded corners */
-  background: #0b0b13;          /* Dark background for badge */
-  color: #fff;                  /* White text inside badge */
+  border-radius: 6px;
+  background: #0b0b13; /* dark background */
+  color: #fff;
   font-size: 14px;
   font-weight: 700;
-  display: grid;                /* Center the text */
-  place-items: center;
+  display: grid;
+  place-items: center; /* centers text inside badge */
 }
 
 .header__logo {
-  font-weight: 700;   /* Bold logo text */
-  font-size: 16px;    /* Slightly larger text */
-  color: #000;        /* Black text */
+  font-weight: 700;
+  font-size: 16px;
+  color: #000;
 }
 
-/* ===== Navigation (right side) ===== */
+/* ===============================
+   Navigation Section (right side)
+   =============================== */
 .header__nav {
-  display: flex;          /* Flex layout for nav items */
-  align-items: center;    /* Vertically center links */
-  gap: 16px;              /* Space between nav items */
+  display: flex;
+  align-items: center;
+  gap: 16px; /* spacing between nav items */
 }
 
-/* Nav links (Home, History, etc.) */
+/* ----- Nav Links (default state) ----- */
 .header__nav a {
-  display: inline-flex;      /* Flex layout for icon + text */
-  align-items: center;       /* Vertically align icon and text */
-  gap: 6px;                  /* Space between icon and text */
-  text-decoration: none;     /* Remove underline */
-  color: #333;               /* Dark grey text */
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;            /* consistent padding for all nav links */
   font-size: 14px;
   font-weight: 500;
+  text-decoration: none;
+  color: #333;
+  border-radius: 10px;           /* slightly rounded corners */
+  transition: background 0.2s, color 0.2s;
 }
 
-/* Nav icons (proportional) */
+/* Nav icons */
 .header__nav a img {
-  height: 20px;   /* Set height of icon */
-  width: auto;    /* Maintain original aspect ratio */
+  height: 20px;
+  width: auto;
 }
 
-/* ===== Upload Button (black pill) ===== */
+/* ----- Active Link (pill style) ----- */
+.header__nav a.active,
+.header__nav a.header__upload-btn.active {
+  background: #0b0b13;
+  color: #ffffff !important;
+  border-radius: 24px;           /* fully rounded pill */
+}
+
+.header__nav a.active img,
+.header__nav a.header__upload-btn.active img {
+  filter: invert(1); /* make icons white */
+}
+
+/* ----- Hover Effect ----- */
+.header__nav a:hover,
+.header__nav a.header__upload-btn:hover {
+  background: #0b0b13;
+  color: #fff;
+  border-radius: 24px;           /* consistent pill on hover */
+}
+
+.header__nav a:hover img,
+.header__nav a.header__upload-btn:hover img {
+  filter: invert(1);
+}
+
+/* ===============================
+   Upload Button (special nav link)
+   =============================== */
 .header__upload-btn {
-  display: inline-flex;          /* Flex for icon + text */
-  align-items: center;           /* Vertically align icon + text */
-  gap: 8px;                      /* Space between icon and text */
-  padding: 8px 14px;             /* Padding inside pill */
-  background: #0b0b13;           /* Black background */
-  border-radius: 10px;           /* Rounded edges */
-  color: #ffffff !important;     /* Ensure text is white */
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;             /* larger padding for emphasis */
+  border-radius: 10px;           /* less rounded by default */
 }
 
+/* Upload icon inside upload button */
 .header__upload-btn img {
-  height: 16px;                  /* Icon size inside pill */
-  width: auto;                    /* Maintain aspect ratio */
-  filter: invert(1);              /* Make icon white on black */
+  height: 16px;
+  width: auto;
+  filter: none; /* reset, hover/active will override */
 }
 
-/* ===== User Pill ===== */
-.header__user {
-  display: inline-flex;         /* Flex layout for user name (and optional icon) */
-  align-items: center;          /* Vertically center */
-  background: #f2f2f2;          /* Light grey background */
-  padding: 6px 12px;            /* Padding inside the pill */
-  border-radius: 999px;         /* Fully rounded */
-  color: #333;                  /* Dark text */
+/* ===============================
+   User Section (profile pill)
+   =============================== */
+.header__user a {
+  display: inline-flex;
+  align-items: center;
+  padding: 9px 24px;             /* bigger padding for larger pill */
+  background: #f2f2f2;           /* light grey background */
+  color: #333;
   font-size: 14px;
   font-weight: 500;
+  text-decoration: none;
+  border-radius: 30px;           /* fully rounded pill */
+  transition: background 0.2s, color 0.2s;
+}
+
+/* Hover state */
+.header__user a:hover {
+  background: #0b0b13;
+  color: #fff;
+}
+
+/* Active state */
+.header__user a.active {
+  background: #0b0b13;
+  color: #fff !important;
+  border-radius: 30px;           /* keep pill shape */
 }

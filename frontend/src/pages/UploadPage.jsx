@@ -2,10 +2,10 @@
 import React from "react";
 
 // Import the Header component (navigation bar)
-import Header from "./components/header/Header";
+import Header from "../components/header/Header";
 
 // Import the UploadComponent (main content for uploading files)
-import UploadComponent from "./components/UploadComponents/UploadComponent";
+import UploadComponent from "../components/UploadComponents/UploadComponent";
 
 // ===== UploadPage Component =====
 // This component combines the Header and UploadComponent
