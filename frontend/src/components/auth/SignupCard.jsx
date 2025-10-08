@@ -7,12 +7,37 @@ import eyeOpen from "./eye.png";
 import eyeClosed from "./eye-off.png";
 import badgePhoto from "./user-badge.png";
 
-const saveProfile = (email, profile) => {
-  const key = `profile:${email.toLowerCase()}`;
-  localStorage.setItem(key, JSON.stringify(profile));
-};
-
 const isEmail = (s) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s || "");
+
+// Map UI roles -> backend enum ('analyst' | 'manager' | 'admin')
+function mapRoleToBackend(value) {
+  if (value === "forensic-manager") return "manager";
+  if (value === "admin") return "admin";
+  return "analyst";
+}
+
+// Generate backend-safe username
+function deriveUsername(email, first, last) {
+  let base = "";
+  if (email && email.includes("@")) base = email.split("@")[0];
+  else base = `${(first || "").trim()}_${(last || "").trim()}`;
+
+  // ✅ Only letters/numbers/underscore (backend regex ^[a-zA-Z0-9_]+$)
+  base = base.replace(/[^a-zA-Z0-9_]/g, "_");
+  base = base.replace(/_+/g, "_");
+  base = base.replace(/^_+|_+$/g, "");
+  if (base.length < 3) base = (base + "_usr").slice(0, 50);
+  if (base.length > 50) base = base.slice(0, 50);
+  return base;
+}
+
+// ✅ Match backend password policy
+const strongPw = (s) =>
+  s.length >= 8 &&
+  /[a-z]/.test(s) && // lowercase
+  /[A-Z]/.test(s) && // uppercase
+  /\d/.test(s) && // digit
+  /[@$!%*?&]/.test(s); // special
 
 export default function SignupCard() {
   const { signup } = useAuth();
@@ -30,53 +55,79 @@ export default function SignupCard() {
   const [showPw2, setShowPw2] = useState(false);
 
   const [err, setErr] = useState("");
-  const [showErr, setShowErr] = useState(false);   // <-- controls visibility
+  const [showErr, setShowErr] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const onSubmit = async (e) => {
     e.preventDefault();
 
-    // client-side validation, no browser popup
+    // ✅ Client-side validation matching backend
     if (!first.trim() || !last.trim()) {
-      setErr("Please enter your first and last name.");
-      setShowErr(true);
-      return;
+      return showError("Please enter your first and last name.");
     }
     if (!isEmail(email.trim())) {
-      setErr("Please enter a valid email address.");
-      setShowErr(true);
-      return;
+      return showError("Please enter a valid email address.");
     }
-    if (pw.length < 6) {
-      setErr("Password must be at least 6 characters.");
-      setShowErr(true);
-      return;
+    if (!strongPw(pw)) {
+      return showError(
+        "Password must be at least 8 characters and include at least one uppercase letter, one lowercase letter, one number, and one special character (@$!%*?&)."
+      );
     }
     if (pw !== pw2) {
-      setErr("Passwords do not match.");
-      setShowErr(true);
-      return;
+      return showError("Passwords do not match.");
     }
     if (!role) {
-      setErr("Please select your role.");
-      setShowErr(true);
-      return;
+      return showError("Please select your role.");
     }
 
     setLoading(true);
+    setErr("");
+    setShowErr(false);
+
     try {
-      await signup(email.trim(), pw);
-      saveProfile(email.trim(), { first, last, org, role, badge, createdAt: Date.now() });
+      const username = deriveUsername(email.trim(), first, last);
+      const backendRole = mapRoleToBackend(role);
+
+      await signup({
+        username,
+        email: email.trim().toLowerCase(),
+        password: pw,
+        role: backendRole,
+      });
+
       nav("/upload", { replace: true });
     } catch (e2) {
-      setErr(e2.message || "Unable to create account.");
-      setShowErr(true);
+      let message = "Unable to create account.";
+
+      try {
+        // Parse backend error JSON if available
+        const parsed = JSON.parse(e2.message);
+        if (parsed?.error === "Validation failed" && parsed?.details?.length) {
+          // Backend returns [{ field, msg }]
+          message = parsed.details.map((d) => `${d.field}: ${d.msg}`).join(" ");
+        } else if (parsed?.error) {
+          message = parsed.error;
+        }
+      } catch {
+        // fallback if not JSON
+        if (e2.message?.includes("Validation failed")) {
+          message = "One or more fields failed validation. Check username and password format.";
+        } else {
+          message = e2.message;
+        }
+      }
+
+      showError(message || "Unable to create account.");
     } finally {
       setLoading(false);
     }
   };
 
-  // hide error as soon as user edits any field
+  const showError = (message) => {
+    setErr(message);
+    setShowErr(true);
+  };
+
   const clearErrOnChange = (setter) => (e) => {
     setter(e.target.value);
     if (showErr) setShowErr(false);
@@ -92,7 +143,6 @@ export default function SignupCard() {
         <h2 className={styles.title}>Create Account</h2>
         <p className={styles.sub}>Register for access to the Forensic Analysis System</p>
 
-        {/* noValidate disables native browser validation bubbles */}
         <form className={styles.form} onSubmit={onSubmit} noValidate>
           <div className={styles.row2}>
             <label className={styles.label}>
@@ -181,7 +231,7 @@ export default function SignupCard() {
           </div>
 
           <label className={styles.label}>
-            Organization
+            Organization (optional)
             <input
               className={styles.input}
               type="text"
@@ -207,7 +257,7 @@ export default function SignupCard() {
             </label>
 
             <label className={styles.label}>
-              Badge/ID Number
+              Badge/ID Number (optional)
               <input
                 className={styles.input}
                 type="text"
@@ -237,6 +287,3 @@ export default function SignupCard() {
     </div>
   );
 }
-
-
-

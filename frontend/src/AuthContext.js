@@ -1,74 +1,94 @@
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
-import { hashPassword, loadUsers, saveUsers } from "./auth";
+import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
+
+// Minimal client to your backend
+const API_BASE =
+  import.meta?.env?.VITE_API_URL ||
+  process.env.REACT_APP_API_URL ||
+  "http://localhost:5000";
+
+async function request(path, { method = "GET", body, token } = {}) {
+  const headers = { "Content-Type": "application/json" };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const res = await fetch(`${API_BASE}${path}`, {
+    method,
+    headers,
+    body: body ? JSON.stringify(body) : undefined,
+    credentials: "include",
+  });
+  if (!res.ok) {
+    let msg;
+    try { msg = (await res.json()).error; } catch { msg = await res.text(); }
+    throw new Error(msg || res.statusText);
+  }
+  return res.json().catch(() => ({}));
+}
 
 const AuthCtx = createContext(null);
 
-const isValidEmail = (s) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
-const norm = (s) => (s || "").trim().toLowerCase();
-
 export function AuthProvider({ children }) {
-  // keep both keys for compatibility with any code that read user.username
-  const [user, setUser] = useState(null); // { email, username }
-  const [initializing, setInitializing] = useState(true);
+  const [user, setUser] = useState(null);   // backend user object
+  const [ready, setReady] = useState(false);
 
+  // On boot: if we have an access token, fetch /api/auth/profile
   useEffect(() => {
-    const raw = localStorage.getItem("current_user");
-    if (raw) {
+    const accessToken = localStorage.getItem("accessToken");
+    (async () => {
+      if (!accessToken) { setReady(true); return; }
       try {
-        const u = JSON.parse(raw);
-        // migrate old shape { username } -> { email, username }
-        const email = u.email || u.username || null;
-        if (email) setUser({ email, username: email });
-      } catch {}
-    }
-    setInitializing(false);
+        const me = await request("/api/auth/profile", { token: accessToken });
+        // /profile returns { user: {...} }
+        setUser(me.user || null);
+      } catch {
+        localStorage.removeItem("accessToken");
+        localStorage.removeItem("refreshToken");
+        setUser(null);
+      } finally {
+        setReady(true);
+      }
+    })();
   }, []);
 
-  // LOGIN WITH EMAIL
-  const login = async (email, password) => {
-    const key = norm(email);
-    if (!isValidEmail(key)) throw new Error("Please enter a valid email address.");
+  // LOGIN (backend expects { identifier, password })
+  async function login(emailOrUsername, password) {
+    const data = await request("/api/auth/login", {
+      method: "POST",
+      body: { identifier: emailOrUsername, password },
+    });
+    // backend returns { user, accessToken, refreshToken }
+    if (data.accessToken) localStorage.setItem("accessToken", data.accessToken);
+    if (data.refreshToken) localStorage.setItem("refreshToken", data.refreshToken);
+    setUser(data.user || null);
+    return data.user;
+  }
 
-    const users = loadUsers();               // { [emailLower]: { email, passwordHash, createdAt } }
-    const found = users[key];
-    if (!found) throw new Error("Account not found.");
+  // SIGNUP (backend exposes /register; returns { user, accessToken, refreshToken })
+  async function signup({ username, email, password }) {
+    const data = await request("/api/auth/register", {
+      method: "POST",
+      body: { username, email, password },
+    });
+    if (data.accessToken) localStorage.setItem("accessToken", data.accessToken);
+    if (data.refreshToken) localStorage.setItem("refreshToken", data.refreshToken);
+    setUser(data.user || null);
+    return data.user;
+  }
 
-    const hashed = await hashPassword(password);
-    if (hashed !== found.passwordHash) throw new Error("Incorrect password.");
-
-    const sessionUser = { email: found.email, username: found.email }; // keep username alias
-    localStorage.setItem("current_user", JSON.stringify(sessionUser));
-    setUser(sessionUser);
-  };
-
-  // SIGNUP WITH EMAIL
-  const signup = async (email, password) => {
-    const key = norm(email);
-    if (!isValidEmail(key)) throw new Error("Please enter a valid email address.");
-    if (password.length < 6) throw new Error("Password must be at least 6 characters.");
-
-    const users = loadUsers();
-    if (users[key]) throw new Error("An account with this email already exists.");
-
-    const passwordHash = await hashPassword(password);
-    users[key] = { email: key, passwordHash, createdAt: Date.now() };
-    saveUsers(users);
-
-    const sessionUser = { email: key, username: key };
-    localStorage.setItem("current_user", JSON.stringify(sessionUser));
-    setUser(sessionUser);
-  };
-
-  const logout = () => {
-    localStorage.removeItem("current_user");
+  function logout() {
+    // optional: call /api/auth/logout; backend clears server-stored refresh token
+    const accessToken = localStorage.getItem("accessToken");
+    request("/api/auth/logout", { method: "POST", token: accessToken }).catch(() => {});
+    localStorage.removeItem("accessToken");
+    localStorage.removeItem("refreshToken");
     setUser(null);
-  };
+  }
 
-  const value = useMemo(() => ({ user, initializing, login, signup, logout }), [user, initializing]);
+  const value = useMemo(() => ({ user, ready, login, signup, logout }), [user, ready]);
   return <AuthCtx.Provider value={value}>{children}</AuthCtx.Provider>;
 }
 
 export function useAuth() {
   return useContext(AuthCtx);
 }
+
+
 
