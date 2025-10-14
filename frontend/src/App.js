@@ -1,3 +1,4 @@
+// src/App.jsx
 import React from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
 
@@ -9,7 +10,7 @@ import Login from "./pages/Login";
 import Signup from "./pages/Signup";
 import Dashboard from "./pages/Dashboard";
 
-// 🔵 Cases pages
+// Cases
 import CasesPage from "./pages/CasesPage";
 import CaseDetailPage from "./pages/CaseDetailPage";
 
@@ -19,24 +20,18 @@ import { AuthProvider, useAuth } from "./AuthContext";
 import "./index.css";
 import "./App.css";
 
-/** 
- * This wrapper ensures that user data from AuthContext
- * is passed down to all pages that need it.
- */
 function AppRoutes() {
   const { user, ready } = useAuth();
-
-  // Show a basic loading state until AuthContext finishes checking token
   if (!ready) return <div className="loading">Loading...</div>;
 
   return (
     <Routes>
-      {/* Public auth routes */}
+      {/* Public */}
       <Route path="/" element={<Navigate to="/login" replace />} />
       <Route path="/login" element={<Login />} />
       <Route path="/signup" element={<Signup />} />
 
-      {/* Protected routes */}
+      {/* Protected */}
       <Route
         path="/dashboard"
         element={
@@ -61,8 +56,6 @@ function AppRoutes() {
           </ProtectedRoute>
         }
       />
-
-      {/* Cases / history */}
       <Route
         path="/cases"
         element={
@@ -79,8 +72,6 @@ function AppRoutes() {
           </ProtectedRoute>
         }
       />
-
-      {/* Profile */}
       <Route
         path="/profile"
         element={
@@ -105,11 +96,14 @@ function AppRoutes() {
 }
 
 export default function App() {
+  // ❌ No <BrowserRouter> here
   return (
     <AuthProvider>
       <AppRoutes />
     </AuthProvider>
   );
 }
+
+
 
 
