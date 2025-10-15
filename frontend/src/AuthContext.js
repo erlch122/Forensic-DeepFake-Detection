@@ -28,6 +28,7 @@ const AuthCtx = createContext(null);
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);   // backend user object
   const [ready, setReady] = useState(false);
+  const [accessToken, setAccessToken] = useState(null); // NEW
 
   // On boot: if we have an access token, fetch /api/auth/profile
   useEffect(() => {
@@ -41,6 +42,7 @@ export function AuthProvider({ children }) {
       } catch {
         localStorage.removeItem("accessToken");
         localStorage.removeItem("refreshToken");
+        setAccessToken(null);
         setUser(null);
       } finally {
         setReady(true);
@@ -55,19 +57,25 @@ export function AuthProvider({ children }) {
       body: { identifier: emailOrUsername, password },
     });
     // backend returns { user, accessToken, refreshToken }
-    if (data.accessToken) localStorage.setItem("accessToken", data.accessToken);
+    if (data.accessToken){
+      localStorage.setItem("accessToken", data.accessToken);
+      setAccessToken(data.accessToken);
+    }
     if (data.refreshToken) localStorage.setItem("refreshToken", data.refreshToken);
     setUser(data.user || null);
     return data.user;
   }
 
   // SIGNUP (backend exposes /register; returns { user, accessToken, refreshToken })
-  async function signup({ username, email, password }) {
+  async function signup({ username, email, password, firstName, lastName}) {
     const data = await request("/api/auth/register", {
       method: "POST",
-      body: { username, email, password },
+      body: { username, email, password, firstName, lastName},
     });
-    if (data.accessToken) localStorage.setItem("accessToken", data.accessToken);
+    if (data.accessToken){
+      localStorage.setItem("accessToken", data.accessToken);
+      setAccessToken(data.accessToken);
+    }
     if (data.refreshToken) localStorage.setItem("refreshToken", data.refreshToken);
     setUser(data.user || null);
     return data.user;
@@ -80,9 +88,10 @@ export function AuthProvider({ children }) {
     localStorage.removeItem("accessToken");
     localStorage.removeItem("refreshToken");
     setUser(null);
+    setAccessToken(null); 
   }
 
-  const value = useMemo(() => ({ user, ready, login, signup, logout }), [user, ready]);
+  const value = useMemo(() => ({ user, accessToken, ready, login, signup, logout, setUser, setAccessToken }), [user, accessToken, ready]);
   return <AuthCtx.Provider value={value}>{children}</AuthCtx.Provider>;
 }
 

@@ -43,12 +43,10 @@ export default function SignupCard() {
   const { signup } = useAuth();
   const nav = useNavigate();
 
+  const [username, setUsername] = useState("");
   const [first, setFirst] = useState("");
   const [last, setLast] = useState("");
   const [email, setEmail] = useState("");
-  const [org, setOrg] = useState("");
-  const [role, setRole] = useState("");
-  const [badge, setBadge] = useState("");
   const [pw, setPw] = useState("");
   const [pw2, setPw2] = useState("");
   const [showPw, setShowPw] = useState(false);
@@ -62,6 +60,7 @@ export default function SignupCard() {
     e.preventDefault();
 
     // ✅ Client-side validation matching backend
+    if (!username.trim()) return showError("Please enter a username.");
     if (!first.trim() || !last.trim()) {
       return showError("Please enter your first and last name.");
     }
@@ -76,23 +75,19 @@ export default function SignupCard() {
     if (pw !== pw2) {
       return showError("Passwords do not match.");
     }
-    if (!role) {
-      return showError("Please select your role.");
-    }
 
     setLoading(true);
     setErr("");
     setShowErr(false);
 
     try {
-      const username = deriveUsername(email.trim(), first, last);
-      const backendRole = mapRoleToBackend(role);
-
       await signup({
-        username,
+        username: username.trim(),
         email: email.trim().toLowerCase(),
         password: pw,
-        role: backendRole,
+        firstName: first.trim(),
+        lastName: last.trim(),
+        role: 'analyst', // Force role to analyst
       });
 
       nav("/upload", { replace: true });
@@ -144,6 +139,18 @@ export default function SignupCard() {
         <p className={styles.sub}>Register for access to the Forensic Analysis System</p>
 
         <form className={styles.form} onSubmit={onSubmit} noValidate>
+          <label className={styles.label}>
+            Username
+            <input
+              className={styles.input}
+              type="text"
+              value={username}
+              onChange={clearErrOnChange(setUsername)}
+              autoComplete="username"
+              required
+            />
+          </label>
+
           <div className={styles.row2}>
             <label className={styles.label}>
               First Name
@@ -227,44 +234,6 @@ export default function SignupCard() {
                   <img src={showPw2 ? eyeClosed : eyeOpen} alt="" aria-hidden="true" width={20} height={20} />
                 </button>
               </div>
-            </label>
-          </div>
-
-          <label className={styles.label}>
-            Organization (optional)
-            <input
-              className={styles.input}
-              type="text"
-              value={org}
-              onChange={clearErrOnChange(setOrg)}
-              autoComplete="organization"
-            />
-          </label>
-
-          <div className={styles.row2}>
-            <label className={styles.label}>
-              Role
-              <select
-                className={styles.select ?? styles.input}
-                value={role}
-                onChange={clearErrOnChange(setRole)}
-                required
-              >
-                <option value="">Select your role</option>
-                <option value="forensic-analyst">Forensic Analyst</option>
-                <option value="forensic-manager">Forensic Manager</option>
-              </select>
-            </label>
-
-            <label className={styles.label}>
-              Badge/ID Number (optional)
-              <input
-                className={styles.input}
-                type="text"
-                value={badge}
-                onChange={clearErrOnChange(setBadge)}
-                autoComplete="off"
-              />
             </label>
           </div>
 

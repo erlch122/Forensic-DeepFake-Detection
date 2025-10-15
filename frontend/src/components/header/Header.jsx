@@ -1,5 +1,6 @@
 import React from "react";
 import { Link, useLocation } from "react-router-dom";
+import { useAuth } from "../../AuthContext";
 import "./Header.css";
 
 // ===== Icons =====
@@ -18,6 +19,7 @@ import HelpIcon from "./Help.png";
  */
 const Header = () => {
   const location = useLocation(); // Get current path from React Router
+  const { user } = useAuth();
 
   // Define navigation links for header (excluding profile, and no Reports tab)
 const navLinks = [
@@ -30,36 +32,25 @@ const navLinks = [
 
   return (
     <header className="header">
-      {/* ===== Brand (left side) ===== */}
       <div className="header__brand">
         <div className="header__brand-badge">F</div>
         <span className="header__logo">Forensic Deepfake Analyser</span>
       </div>
 
-      {/* ===== Navigation (right side) ===== */}
       <nav className="header__nav">
-        {/* Map through navLinks to render each navigation link */}
         {navLinks.map((link, index) => {
-          const isActive = location.pathname === link.to; // check active route
+          const isActive = location.pathname === link.to;
           return (
-            <Link
-              key={index}
-              to={link.to}
-              className={isActive ? "active" : ""}
-            >
+            <Link key={index} to={link.to} className={isActive ? "active" : ""}>
               {link.icon && <img src={link.icon} alt={link.label} />}
               <span>{link.label}</span>
             </Link>
           );
         })}
 
-        {/* ===== User Profile Pill (far right) ===== */}
         <div className="header__user">
-          <Link
-            to="/profile"
-            className={location.pathname === "/profile" ? "active" : ""}
-          >
-            Evelyn Tew
+          <Link to="/profile" className={location.pathname === "/profile" ? "active" : ""}>
+            {user?.firstName || "Profile"} {/* show first name or fallback */}
           </Link>
         </div>
       </nav>

@@ -21,7 +21,7 @@ import "./index.css";
 import "./App.css";
 
 function AppRoutes() {
-  const { user, ready } = useAuth();
+  const { user, setUser, ready } = useAuth();
   if (!ready) return <div className="loading">Loading...</div>;
 
   return (
@@ -84,7 +84,7 @@ function AppRoutes() {
         path="/edit-profile"
         element={
           <ProtectedRoute>
-            <EditProfilePage user={user} />
+            <EditProfilePage user={user} setUser={setUser} />
           </ProtectedRoute>
         }
       />

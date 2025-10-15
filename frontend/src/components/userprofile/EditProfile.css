@@ -5,88 +5,95 @@
 /* ===== Page Layout ===== */
 .edit-profile-page {
   background-color: #f8f9fa; /* light gray background */
-  min-height: 100vh;        /* full viewport height */
-  padding: 20px 0;          /* vertical spacing */
+  min-height: 100vh;
+  padding: 20px 0;
 }
 
-.page-container {
-  max-width: 700px;         /* restrict content width */
-  margin: 0 auto;           /* center horizontally */
-  padding: 24px 20px 40px;  /* inner spacing */
+.edit-profile-page .page-container {
+  max-width: 700px;
+  margin: 0 auto;
+  padding: 24px 20px 40px;
 }
 
 /* ===== Page Title & Subtitle ===== */
-.page__title {
+.edit-profile-page .page__title {
   font-size: 28px;
   font-weight: 700;
   margin-bottom: 12px;
 }
 
-.page__subtitle {
+.edit-profile-page .page__subtitle {
   font-size: 15px;
   color: #666;
   margin-bottom: 20px;
 }
 
-/* ===== Panel (white container box) ===== */
-.panel {
+/* ===== Panel ===== */
+.edit-profile-page .panel {
   background: #fff;
-  border-radius: 10px;      /* smooth corners */
+  border-radius: 10px;
   padding: 20px;
   border: 1px solid #e9e9e9;
 }
 
-/* ===== Form Groups (label + input) ===== */
-.form-group {
+/* ===== Form Groups ===== */
+.edit-profile-page .form-group {
   display: flex;
   align-items: center;
-  gap: 12px;                /* space between label & input */
+  gap: 12px;
   margin-bottom: 10px;
 }
 
-.form-group label {
-  width: 150px;             /* fixed label width for alignment */
+.edit-profile-page .form-group label {
+  width: 150px;
   text-align: left;
   font-weight: 600;
 }
 
-.form-group input {
-  flex: 1;                  /* input takes remaining space */
+.edit-profile-page .form-group input {
+  flex: 1;
   padding: 8px 12px;
   border-radius: 6px;
   border: 1px solid #ccc;
 }
 
+.edit-profile-page .form-group input.input--readonly {
+  border: 1px solid #ccc;
+  cursor: not-allowed;
+  pointer-events: none;
+  font-style: italic;
+}
+
 /* ===== Primary Button (Edit) ===== */
-.btn-edit {
-  margin-top: 20px;         /* spacing from inputs */
+.edit-profile-page .btn-edit {
+  margin-top: 20px;
   padding: 10px 20px;
   border-radius: 6px;
   border: none;
   cursor: pointer;
   font-weight: 600;
-  background-color: #0b0b13; /* dark background */
+  background-color: #0b0b13;
   color: #fff;
   transition: background-color 0.2s;
 }
 
-.btn-edit:hover {
-  background-color: #222;   /* darker hover effect */
+.edit-profile-page .btn-edit:hover {
+  background-color: #222;
 }
 
 /* ===== Secondary Button (Logout) ===== */
-.btn-logout {
-  margin-top: 10px;         /* spacing from edit button */
+.edit-profile-page .btn-logout {
+  margin-top: 10px;
   padding: 10px 20px;
   border-radius: 6px;
   border: none;
   cursor: pointer;
   font-weight: 600;
-  background-color: #f2f2f2; /* light gray background */
+  background-color: #f2f2f2;
   color: #333;
   transition: background-color 0.2s;
 }
 
-.btn-logout:hover {
-  background-color: #ddd;   /* slightly darker hover */
+.edit-profile-page .btn-logout:hover {
+  background-color: #ddd;
 }

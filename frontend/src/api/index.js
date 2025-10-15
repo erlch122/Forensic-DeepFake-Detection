@@ -1,6 +1,5 @@
 // src/api/index.js
-const BASE_URL =
-  (typeof import.meta !== "undefined" && import.meta.env && import.meta.env.VITE_API_BASE_URL) || "";
+const BASE_URL = process.env.REACT_APP_API_URL || "";
 
 if (typeof window !== "undefined") {
   console.log("[API] BASE_URL =", BASE_URL || "(empty → same-origin)"); // one-time debug
@@ -8,7 +7,7 @@ if (typeof window !== "undefined") {
 
 function authHeader() {
   const h = {};
-  const t = localStorage.getItem("token");          // <-- ensure your Login stores under "token"
+  const t = localStorage.getItem("accessToken");          // <-- ensure your Login stores under "token"
   if (t) h["Authorization"] = `Bearer ${t}`;
   return h;
 }
