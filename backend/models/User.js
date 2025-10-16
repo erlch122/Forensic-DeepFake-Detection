@@ -50,6 +50,22 @@ module.exports = (sequelize, DataTypes) => {
       allowNull: true,
       comment: 'Group name for manager oversight'
     },
+    firstName: {
+      type: DataTypes.STRING,
+      allowNull: false,
+      validate: {
+        notEmpty: true,
+        len: [1, 50]
+      }
+    },
+    lastName: {
+      type: DataTypes.STRING,
+      allowNull: false,
+      validate: {
+        notEmpty: true,
+        len: [1, 50]
+      }
+    },
     isActive: {
       type: DataTypes.BOOLEAN,
       defaultValue: true
@@ -57,14 +73,6 @@ module.exports = (sequelize, DataTypes) => {
     isVerified: {
       type: DataTypes.BOOLEAN,
       defaultValue: false
-    },
-    resetPasswordToken: {
-      type: DataTypes.STRING,
-      allowNull: true
-    },
-    resetPasswordExpires: {
-      type: DataTypes.DATE,
-      allowNull: true
     },
     lastLogin: {
       type: DataTypes.DATE,

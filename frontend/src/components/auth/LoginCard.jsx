@@ -7,12 +7,12 @@ import eyeOpen from "./eye.png";
 import eyeClosed from "./eye-off.png";
 
 export default function LoginCard() {
-  const { login } = useAuth(); // expects login(email, password)
-  const [email, setEmail] = useState("");
+  const { login } = useAuth(); // expects login(emailOrUsername, password)
+  const [emailOrUsername, setEmailOrUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPw, setShowPw] = useState(false);
   const [err, setErr] = useState("");
-  const [showErr, setShowErr] = useState(false); // <-- controls visibility
+  const [showErr, setShowErr] = useState(false);
   const [loading, setLoading] = useState(false);
   const nav = useNavigate();
 
@@ -21,10 +21,9 @@ export default function LoginCard() {
     setErr("");
     setLoading(true);
 
-    // simple client-side validation (no native popup)
-    const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
-    if (!emailOk) {
-      setErr("Please enter a valid email address.");
+    const key = emailOrUsername.trim();
+    if (!key) {
+      setErr("Please enter your email or username.");
       setShowErr(true);
       setLoading(false);
       return;
@@ -37,7 +36,7 @@ export default function LoginCard() {
     }
 
     try {
-      await login(email.trim(), password);
+      await login(key, password);
       nav("/upload", { replace: true });
     } catch (e2) {
       setErr(e2.message || "Unable to sign in.");
@@ -47,9 +46,8 @@ export default function LoginCard() {
     }
   };
 
-  // hide error as soon as the user edits either field
-  const onEmailChange = (e) => {
-    setEmail(e.target.value);
+  const onKeyChange = (e) => {
+    setEmailOrUsername(e.target.value);
     if (showErr) setShowErr(false);
   };
   const onPasswordChange = (e) => {
@@ -71,17 +69,16 @@ export default function LoginCard() {
         <h2 className={styles.title}>Sign In</h2>
         <p className={styles.sub}>Access the forensic analysis platform</p>
 
-        {/* noValidate disables native browser validation popups */}
         <form onSubmit={onSubmit} className={styles.form} noValidate>
           <label className={styles.label}>
-            Email
+            Email or Username
             <input
               className={styles.input}
-              type="email"
-              placeholder="Enter your email"
-              value={email}
-              onChange={onEmailChange}
-              autoComplete="email"
+              type="text"
+              placeholder="Enter your email or username"
+              value={emailOrUsername}
+              onChange={onKeyChange}
+              autoComplete="username"
               required
             />
           </label>
@@ -101,7 +98,7 @@ export default function LoginCard() {
               <button
                 type="button"
                 className={styles.eye}
-                onMouseDown={(e) => e.preventDefault()} // keep focus in input
+                onMouseDown={(e) => e.preventDefault()}
                 onClick={() => setShowPw((v) => !v)}
                 aria-label={showPw ? "Hide password" : "Show password"}
               >
@@ -137,6 +134,3 @@ export default function LoginCard() {
     </div>
   );
 }
-
-
-
