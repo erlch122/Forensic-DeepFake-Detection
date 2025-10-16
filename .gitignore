@@ -28,3 +28,11 @@ Thumbs.db
 # Editor files
 .vscode/
 .idea/
+
+# TruFor auto-generated outputs
+trufor/TruFor_train_test/auto_out/
+trufor/TruFor_train_test/auto_out/**
+
+# Python virtual environment
+trufor/venv/
+trufor/.git/
