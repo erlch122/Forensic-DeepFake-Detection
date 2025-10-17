@@ -234,11 +234,19 @@ router.get('/results/:uploadId', authenticateToken, async (req, res, next) => {
     // Check authorization
     if (upload.caseId) {
       const caseRecord = await Case.findByPk(upload.caseId);
-      if (!caseRecord || caseRecord.userId !== req.user.id) {
-        return res.status(403).json({ error: 'Unauthorized' });
+
+      console.log('🔍 Auth Debug =>', {
+          caseRecordUserId: caseRecord?.createdBy,
+          requestUserId: req.user?.id,
+          caseId: upload.caseId,
+          uploadOwnerId: upload.userId
+      });
+
+      if (!caseRecord || caseRecord.createdBy !== req.user.id) {
+        return res.status(403).json({ error: 'Unauthorized,Case' });
       }
-    } else if (upload.userId !== req.user.id) {
-      return res.status(403).json({ error: 'Unauthorized' });
+    } else if (upload.createdBy !== req.user.id) {
+      return res.status(403).json({ error: 'Unauthorized,Upload' });
     }
     
     if (!upload.nonescapeAnalysis) {

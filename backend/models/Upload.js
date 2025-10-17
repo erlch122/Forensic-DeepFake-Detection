@@ -58,7 +58,8 @@ module.exports = (sequelize, DataTypes) => {
     },
     analysisResult: {
       type: DataTypes.JSONB,
-      allowNull: true
+      allowNull: true,
+      comment: 'Legacy general analysis results'
     },
     confidenceScore: {
       type: DataTypes.FLOAT,
@@ -73,12 +74,69 @@ module.exports = (sequelize, DataTypes) => {
       allowNull: true
     },
     processingTime: {
-      type: DataTypes.INTEGER, // in milliseconds
-      allowNull: true
+      type: DataTypes.INTEGER,
+      allowNull: true,
+      comment: 'Processing time in milliseconds'
+    },
+    // Nonescape Analysis Results
+    nonescapeAnalysis: {
+      type: DataTypes.JSONB,
+      allowNull: true,
+      comment: 'Nonescape AI detection results',
+      // Structure: {
+      //   is_synthetic: boolean,
+      //   confidence: float,
+      //   analyzed_at: timestamp
+      // }
+    },
+    // TruFor Analysis Results
+    truforAnalysis: {
+      type: DataTypes.JSONB,
+      allowNull: true,
+      comment: 'TruFor forgery detection results',
+      // Structure: {
+      //   score: float,
+      //   is_forged: boolean,
+      //   confidence: float,
+      //   heatmap_path: string,
+      //   confidence_path: string,
+      //   image_size: array,
+      //   analyzed_at: timestamp
+      // }
     }
   }, {
-    tableName: 'Uploads'
+    tableName: 'Uploads',
+    timestamps: true,
+    indexes: [
+      {
+        fields: ['userId']
+      },
+      {
+        fields: ['caseId']
+      },
+      {
+        fields: ['humanCaseId']
+      },
+      {
+        fields: ['status']
+      },
+      {
+        fields: ['createdAt']
+      }
+    ]
   });
+
+  Upload.associate = (models) => {
+    Upload.belongsTo(models.User, {
+      foreignKey: 'userId',
+      as: 'user'
+    });
+    
+    Upload.belongsTo(models.Case, {
+      foreignKey: 'caseId',
+      as: 'case'
+    });
+  };
 
   return Upload;
 };
