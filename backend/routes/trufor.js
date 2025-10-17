@@ -7,6 +7,9 @@ const fsSync = require('fs');
 const { authenticateToken } = require('../middleware/auth');
 const { Upload, Case } = require('../models');
 
+const PYTHON = path.resolve(__dirname, '..', 'venv', 'Scripts', 'python.exe');
+const CLI = path.resolve(__dirname, '..', 'trufor_cli.py');
+
 const TRUFOR_OUTPUT_BASE = path.join(__dirname, '..', 'uploads', 'trufor_outputs');
 fsSync.mkdirSync(TRUFOR_OUTPUT_BASE, { recursive: true });
 
@@ -15,10 +18,21 @@ fsSync.mkdirSync(TRUFOR_OUTPUT_BASE, { recursive: true });
  */
 async function runTruForAnalysis(imagePath) {
   return new Promise((resolve, reject) => {
-    const pythonScript = path.join(__dirname, '..', 'trufor_cli.py');
-    const pythonPath = process.env.PYTHON_PATH || 'python';
+    const pythonPath = PYTHON; // <— use the venv python
+    const pythonScript = CLI;  // <— use the resolved trufor_cli.py
+    const absImage = path.resolve(imagePath);
     
-    const child = spawn(pythonPath, [pythonScript, imagePath], {
+    if (!fsSync.existsSync(pythonPath)) {
+      return reject(new Error(`Python not found at ${pythonPath}`));
+    }
+    if (!fsSync.existsSync(pythonScript)) {
+      return reject(new Error(`CLI not found at ${pythonScript}`));
+    }
+    if (!fsSync.existsSync(absImage)) {
+      return reject(new Error(`Image not found at ${absImage}`));
+    }
+
+    const child = spawn(pythonPath, [pythonScript, imagePath, '--device', 'cpu'], {
       cwd: path.join(__dirname, '..'),
       windowsHide: true
     });

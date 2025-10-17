@@ -7,7 +7,7 @@ if __name__ == "__main__":
         print(json.dumps({"error":"usage: trufor_cli.py <image_path> [--device cpu|cuda]"}))
         sys.exit(1)
     image = sys.argv[1]
-    device = "cuda"
+    device = "cpu"   # default to CPU
     if "--device" in sys.argv:
         i = sys.argv.index("--device")
         if i+1 < len(sys.argv):
