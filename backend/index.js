@@ -16,6 +16,7 @@ const reportRoutes = require('./routes/reports');
 const casesRoutes = require('./routes/cases');
 const historyRoutes = require('./routes/history');
 const truforRoutes = require('./routes/trufor');
+const nonescapeRoutes = require('./routes/nonescape');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -78,6 +79,7 @@ app.use('/api/reports', reportRoutes);
 app.use('/api/cases', casesRoutes);
 app.use('/api/history', historyRoutes);
 app.use('/api/trufor', truforRoutes);
+app.use('/api/nonescape', nonescapeRoutes);
 
 
 // Serve static files (uploads, reports) with proper headers
