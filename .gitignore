@@ -42,11 +42,11 @@ trufor/.git/
 **/*_map.png
 **/*_conf.png
 backend/uploads/
-trufor_Model/TruFor_train_test/auto_out/
-trufor_Model/TruFor_train_test/dataset/
-trufor_Model/test_docker/
-trufor_Model/docs/
-nonescape_Model/examples
+trufor/TruFor_train_test/auto_out/
+trufor/TruFor_train_test/dataset/
+trufor/test_docker/
+trufor/docs/
+nonescape/examples/
 
 
 # env & vendor
