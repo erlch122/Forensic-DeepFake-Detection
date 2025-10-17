@@ -47,7 +47,8 @@ trufor/TruFor_train_test/dataset/
 trufor/test_docker/
 trufor/docs/
 nonescape/examples/
-
+metadata_analysis/outputs/
+metadata_analysis/samples/
 
 # env & vendor
 backend/venv/

@@ -103,7 +103,22 @@ module.exports = (sequelize, DataTypes) => {
       //   image_size: array,
       //   analyzed_at: timestamp
       // }
-    }
+    },
+    metadataAnalysis: {
+      type: DataTypes.JSONB,
+      allowNull: true,
+      comment: 'Image metadata analysis results',
+      // Structure: {
+      //   issues: array,
+      //   issue_count: integer,
+      //   risk_score: float (0-1),
+      //   suspicion_score: integer (0-100),
+      //   has_suspicious_metadata: boolean,
+      //   exif_data: object,
+      //   file_info: { size_bytes, sha256, extension, actual_type },
+      //   analyzed_at: timestamp
+      // }
+      }
   }, {
     tableName: 'Uploads',
     timestamps: true,
