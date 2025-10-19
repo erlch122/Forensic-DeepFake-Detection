@@ -1,3 +1,4 @@
+<<<<<<< Updated upstream
 import React, { useState } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
 
@@ -113,5 +114,56 @@ function App() {
   );
 }
 
+=======
+/* ==========================================================================
+   App.jsx
+   Description:
+   Root component of the React application.
+   Handles the main state for uploaded file and toggles between
+   UploadPage and ResultPage based on file selection.
+   ========================================================================== */
+
+import React, { useState } from "react";
+
+// Import pages/components
+import UploadPage from "./UploadPage";
+import ResultPage from "./components/ResultPage/ResultPage";
+
+// Import global styles
+import "./App.css";
+
+// ===== Main App Component =====
+function App() {
+  /* ===== State Hook ===== */
+  // Tracks the currently uploaded file
+  const [uploadedFile, setUploadedFile] = useState(null);
+
+  /* ===== Handler: Start Analysis ===== */
+  // Called when user clicks Start Analysis in UploadComponent
+  const handleStartAnalysis = (file) => {
+    setUploadedFile(file);
+  };
+
+  /* ===== Handler: Back to Upload ===== */
+  // Called when user clicks Back in ResultPage
+  const handleBackToUpload = () => {
+    setUploadedFile(null);
+  };
+
+  /* ===== Render Section ===== */
+  return (
+    <div className="App">
+      {/* Conditional rendering: UploadPage or ResultPage */}
+      {!uploadedFile ? (
+        <UploadPage onStartAnalysis={handleStartAnalysis} />
+      ) : (
+        <ResultPage file={uploadedFile} onBack={handleBackToUpload} />
+      )}
+    </div>
+  );
+}
+
+// Export the App component
+>>>>>>> Stashed changes
 export default App;
 
