@@ -1,4 +1,3 @@
-<<<<<<< Updated upstream
 import React, { useState } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
 
@@ -9,8 +8,7 @@ import EditProfilePage from "./pages/EditProfilePage";
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
 import Dashboard from "./pages/Dashboard";
-
-// ⬇️ NEW: cases pages
+import ResultPage from "./components/ResultPage/ResultPage";
 import CasesPage from "./pages/CasesPage";
 import CaseDetailPage from "./pages/CaseDetailPage";
 
@@ -21,6 +19,7 @@ import "./index.css";
 import "./App.css";
 
 function App() {
+  // ===== User Info State =====
   const [user, setUser] = useState({
     firstName: "Evelyn",
     lastName: "Tew",
@@ -34,6 +33,17 @@ function App() {
     contact: "+61 400 000 000",
   });
 
+  // ===== Upload / Result Flow State =====
+  const [uploadedFile, setUploadedFile] = useState(null);
+
+  const handleStartAnalysis = (file) => {
+    setUploadedFile(file);
+  };
+
+  const handleBackToUpload = () => {
+    setUploadedFile(null);
+  };
+
   return (
     <AuthProvider>
       <Routes>
@@ -42,7 +52,7 @@ function App() {
         <Route path="/login" element={<Login />} />
         <Route path="/signup" element={<Signup />} />
 
-        {/* Protected: core app */}
+        {/* Protected: Core App */}
         <Route
           path="/dashboard"
           element={
@@ -51,14 +61,21 @@ function App() {
             </ProtectedRoute>
           }
         />
+
+        {/* Upload + Result Flow */}
         <Route
           path="/upload"
           element={
             <ProtectedRoute>
-              <UploadPage />
+              {!uploadedFile ? (
+                <UploadPage onStartAnalysis={handleStartAnalysis} />
+              ) : (
+                <ResultPage file={uploadedFile} onBack={handleBackToUpload} />
+              )}
             </ProtectedRoute>
           }
         />
+
         <Route
           path="/help"
           element={
@@ -68,12 +85,12 @@ function App() {
           }
         />
 
-        {/* 🔵 NEW: Analysis History (Cases) */}
+        {/* Cases (Analysis History) */}
         <Route
           path="/cases"
           element={
             <ProtectedRoute>
-              <CasesPage user={user} />   {/* pass user here */}
+              <CasesPage user={user} />
             </ProtectedRoute>
           }
         />
@@ -81,12 +98,10 @@ function App() {
           path="/cases/:id"
           element={
             <ProtectedRoute>
-              <CaseDetailPage user={user} /> {/* optional: pass user if needed */}
+              <CaseDetailPage user={user} />
             </ProtectedRoute>
           }
         />
-
-        {/* Optional: keep old links working */}
         <Route path="/history" element={<Navigate to="/cases" replace />} />
 
         {/* Profile */}
@@ -114,56 +129,4 @@ function App() {
   );
 }
 
-=======
-/* ==========================================================================
-   App.jsx
-   Description:
-   Root component of the React application.
-   Handles the main state for uploaded file and toggles between
-   UploadPage and ResultPage based on file selection.
-   ========================================================================== */
-
-import React, { useState } from "react";
-
-// Import pages/components
-import UploadPage from "./UploadPage";
-import ResultPage from "./components/ResultPage/ResultPage";
-
-// Import global styles
-import "./App.css";
-
-// ===== Main App Component =====
-function App() {
-  /* ===== State Hook ===== */
-  // Tracks the currently uploaded file
-  const [uploadedFile, setUploadedFile] = useState(null);
-
-  /* ===== Handler: Start Analysis ===== */
-  // Called when user clicks Start Analysis in UploadComponent
-  const handleStartAnalysis = (file) => {
-    setUploadedFile(file);
-  };
-
-  /* ===== Handler: Back to Upload ===== */
-  // Called when user clicks Back in ResultPage
-  const handleBackToUpload = () => {
-    setUploadedFile(null);
-  };
-
-  /* ===== Render Section ===== */
-  return (
-    <div className="App">
-      {/* Conditional rendering: UploadPage or ResultPage */}
-      {!uploadedFile ? (
-        <UploadPage onStartAnalysis={handleStartAnalysis} />
-      ) : (
-        <ResultPage file={uploadedFile} onBack={handleBackToUpload} />
-      )}
-    </div>
-  );
-}
-
-// Export the App component
->>>>>>> Stashed changes
 export default App;
-
