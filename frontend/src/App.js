@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+// src/App.jsx
+import React from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
 
 import UploadPage from "./pages/UploadPage";
@@ -8,30 +9,21 @@ import EditProfilePage from "./pages/EditProfilePage";
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
 import Dashboard from "./pages/Dashboard";
-import ResultPage from "./components/ResultPage/ResultPage";
+// Cases
 import CasesPage from "./pages/CasesPage";
 import CaseDetailPage from "./pages/CaseDetailPage";
 
+import ResultPage from "./components/ResultPage/ResultPage";
 import ProtectedRoute from "./ProtectedRoute";
-import { AuthProvider } from "./AuthContext";
+import { AuthProvider, useAuth } from "./AuthContext";
 
 import "./index.css";
 import "./App.css";
 
-function App() {
-  // ===== User Info State =====
-  const [user, setUser] = useState({
-    firstName: "Evelyn",
-    lastName: "Tew",
-    username: "Evelyn Tew",
-    email: "evelyn@gmail.com",
-    role: "Forensic Analyst / Administrator",
-    organisation: "Deepfake Forensic Lab",
-    badge: "123456",
-    memberSince: "January 2023",
-    clearance: "Level 3 — Confidential Forensic Data",
-    contact: "+61 400 000 000",
-  });
+function AppRoutes() {
+  const { user, setUser, ready } = useAuth();
+  if (!ready) return <div className="loading">Loading...</div>;
+
 
   // ===== Upload / Result Flow State =====
   const [uploadedFile, setUploadedFile] = useState(null);
@@ -45,88 +37,81 @@ function App() {
   };
 
   return (
-    <AuthProvider>
-      <Routes>
-        {/* Auth */}
-        <Route path="/" element={<Navigate to="/login" replace />} />
-        <Route path="/login" element={<Login />} />
-        <Route path="/signup" element={<Signup />} />
+    <Routes>
+      {/* Public */}
+      <Route path="/" element={<Navigate to="/login" replace />} />
+      <Route path="/login" element={<Login />} />
+      <Route path="/signup" element={<Signup />} />
 
-        {/* Protected: Core App */}
-        <Route
-          path="/dashboard"
-          element={
-            <ProtectedRoute>
-              <Dashboard />
-            </ProtectedRoute>
-          }
-        />
+      {/* Protected */}
+      <Route
+        path="/dashboard"
+        element={
+          <ProtectedRoute>
+            <Dashboard />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/upload"
+        element={
+          <ProtectedRoute>
+            <UploadPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/help"
+        element={
+          <ProtectedRoute>
+            <HelpPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/cases"
+        element={
+          <ProtectedRoute>
+            <CasesPage user={user} />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/cases/:id"
+        element={
+          <ProtectedRoute>
+            <CaseDetailPage user={user} />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/profile"
+        element={
+          <ProtectedRoute>
+            <UserProfilePage user={user} />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/edit-profile"
+        element={
+          <ProtectedRoute>
+            <EditProfilePage user={user} setUser={setUser} />
+          </ProtectedRoute>
+        }
+      />
 
-        {/* Upload + Result Flow */}
-        <Route
-          path="/upload"
-          element={
-            <ProtectedRoute>
-              {!uploadedFile ? (
-                <UploadPage onStartAnalysis={handleStartAnalysis} />
-              ) : (
-                <ResultPage file={uploadedFile} onBack={handleBackToUpload} />
-              )}
-            </ProtectedRoute>
-          }
-        />
-
-        <Route
-          path="/help"
-          element={
-            <ProtectedRoute>
-              <HelpPage />
-            </ProtectedRoute>
-          }
-        />
-
-        {/* Cases (Analysis History) */}
-        <Route
-          path="/cases"
-          element={
-            <ProtectedRoute>
-              <CasesPage user={user} />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/cases/:id"
-          element={
-            <ProtectedRoute>
-              <CaseDetailPage user={user} />
-            </ProtectedRoute>
-          }
-        />
-        <Route path="/history" element={<Navigate to="/cases" replace />} />
-
-        {/* Profile */}
-        <Route
-          path="/profile"
-          element={
-            <ProtectedRoute>
-              <UserProfilePage user={user} />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/edit-profile"
-          element={
-            <ProtectedRoute>
-              <EditProfilePage user={user} setUser={setUser} />
-            </ProtectedRoute>
-          }
-        />
-
-        {/* Catch-all */}
-        <Route path="*" element={<Navigate to="/login" replace />} />
-      </Routes>
-    </AuthProvider>
+      {/* Catch-all */}
+      <Route path="*" element={<Navigate to="/login" replace />} />
+    </Routes>
   );
 }
 
-export default App;
+export default function App() {
+  // ❌ No <BrowserRouter> here
+  return (
+    <AuthProvider>
+      <AppRoutes />
+    </AuthProvider>
+  );
+}

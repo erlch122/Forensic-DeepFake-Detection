@@ -27,7 +27,19 @@ const registerValidation = [
   body('password')
     .isLength({ min: 8 })
     .matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]/)
-    .withMessage('Password must be at least 8 characters with uppercase, lowercase, number, and special character')
+    .withMessage('Password must be at least 8 characters with uppercase, lowercase, number, and special character'),
+  body('firstName')
+    .trim()
+    .notEmpty()
+    .withMessage('First name is required')
+    .isLength({ max: 50 })
+    .withMessage('First name too long'),
+  body('lastName')
+    .trim()
+    .notEmpty()
+    .withMessage('Last name is required')
+    .isLength({ max: 50 })
+    .withMessage('Last name too long'),
 ];
 
 const adminCreateUserValidation = [
@@ -76,7 +88,7 @@ const handleValidationErrors = (req, res, next) => {
 // POST /api/auth/register - Self-registration (analyst only)
 router.post('/register', registerValidation, handleValidationErrors, async (req, res) => {
   try {
-    const { username, email, password } = req.body;
+    const { username, email, password, firstName, lastName } = req.body;
 
     // Check if user already exists
     const existingUser = await User.findOne({
@@ -99,6 +111,8 @@ router.post('/register', registerValidation, handleValidationErrors, async (req,
       username,
       email,
       password,
+      firstName,
+      lastName,
       role: 'analyst' // Force role to analyst
     });
 
@@ -170,6 +184,41 @@ router.post('/login', loginValidation, handleValidationErrors, async (req, res) 
     res.status(500).json({ error: 'Login failed' });
   }
 });
+
+// PUT /api/auth/profile - update current user's profile
+router.put('/profile',
+  authenticateToken,
+  [
+    body('username').optional().isLength({ min: 3, max: 50 }),
+    body('email').optional().isEmail(),
+    body('firstName').optional().isLength({ max: 50 }),
+    body('lastName').optional().isLength({ max: 50 })
+  ],
+  handleValidationErrors,
+  async (req, res) => {
+    try {
+      const { username, email, firstName, lastName } = req.body;
+
+      // Prevent username/email conflicts
+      if (username) {
+        const existing = await User.findOne({ where: { username, id: { [require('sequelize').Op.ne]: req.user.id } } });
+        if (existing) return res.status(400).json({ error: 'Username already taken' });
+      }
+
+      if (email) {
+        const existing = await User.findOne({ where: { email, id: { [require('sequelize').Op.ne]: req.user.id } } });
+        if (existing) return res.status(400).json({ error: 'Email already registered' });
+      }
+
+      await req.user.update({ username, email, firstName, lastName });
+
+      res.json({ message: 'Profile updated successfully', user: req.user.toJSON() });
+    } catch (error) {
+      console.error('Profile update error:', error);
+      res.status(500).json({ error: 'Failed to update profile' });
+    }
+  }
+);
 
 // POST /api/auth/refresh
 router.post('/refresh', async (req, res) => {
@@ -294,7 +343,7 @@ router.post('/admin/create-user',
   handleValidationErrors,
   async (req, res) => {
     try {
-      const { username, email, password, role, managerId, groupName } = req.body;
+      const { username, email, password, firstName, lastName, role, managerId, groupName } = req.body;
 
       // Check if user already exists
       const existingUser = await User.findOne({
@@ -322,11 +371,12 @@ router.post('/admin/create-user',
         }
       }
 
-      // Create new user with admin-specified role
       const user = await User.create({
         username,
         email,
         password,
+        firstName,
+        lastName,
         role,
         managerId,
         groupName
@@ -362,7 +412,7 @@ router.put('/users/:userId',
   async (req, res) => {
     try {
       const { userId } = req.params;
-      const { role, managerId, groupName, isActive } = req.body;
+      const { role, managerId, groupName, isActive, firstName, lastName } = req.body;
 
       const user = await User.findByPk(userId);
       if (!user) {
@@ -390,6 +440,9 @@ router.put('/users/:userId',
       if (managerId !== undefined) updateData.managerId = managerId || null; // Handle empty string as null
       if (groupName !== undefined) updateData.groupName = groupName;
       if (isActive !== undefined) updateData.isActive = isActive;
+      if (firstName !== undefined) updateData.firstName = firstName;
+      if (lastName !== undefined) updateData.lastName = lastName;
+
 
       // Update user
       await user.update(updateData);

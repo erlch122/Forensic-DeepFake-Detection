@@ -95,35 +95,36 @@
 /* ===== Profile Actions (buttons) ===== */
 .profile-actions {
   display: flex;
-  gap: 16px;
-  flex-wrap: nowrap;   /* keep buttons on a single row */
-  margin-top: 20px;    /* spacing from profile fields */
+  gap: 16px;          /* space between buttons */
+  margin-top: 20px;   /* spacing from profile details */
+  align-items: center; /* vertical alignment */
 }
 
-/* ===== Buttons: Edit & Logout ===== */
-.btn-edit,
-.btn-logout {
+/* ===== Shared button styles ===== */
+.profile-actions .btn {
+  display: inline-flex;      /* ensures both buttons align */
+  align-items: center;       /* vertical center text */
+  justify-content: center;   /* horizontal center text */
   padding: 10px 20px;
+  font-size: 16px;
+  font-weight: 600;
+  height: 45px;              /* same height for all buttons */
   border-radius: 6px;
   border: none;
   cursor: pointer;
-  font-weight: 600;
-  font-size: 16px;
-  height: 45px;       /* uniform height */
+  text-decoration: none;     /* remove underline for Link */
 }
 
-/* Edit button styling */
-.btn-edit {
+.profile-actions .btn-profile-edit {
   background-color: #0b0b13;
   color: #fff;
 }
 
-.btn-edit:hover {
+.profile-actions .btn-profile-edit:hover {
   background-color: #222;
 }
-
-/* Logout button styling */
-.btn-logout {
+/* Logout button color */
+.profile-actions .btn-logout {
   background-color: #f2f2f2;
   color: #333;
 }
