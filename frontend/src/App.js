@@ -9,11 +9,11 @@ import EditProfilePage from "./pages/EditProfilePage";
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
 import Dashboard from "./pages/Dashboard";
-
 // Cases
 import CasesPage from "./pages/CasesPage";
 import CaseDetailPage from "./pages/CaseDetailPage";
 
+import ResultPage from "./components/ResultPage/ResultPage";
 import ProtectedRoute from "./ProtectedRoute";
 import { AuthProvider, useAuth } from "./AuthContext";
 
@@ -23,6 +23,18 @@ import "./App.css";
 function AppRoutes() {
   const { user, setUser, ready } = useAuth();
   if (!ready) return <div className="loading">Loading...</div>;
+
+
+  // ===== Upload / Result Flow State =====
+  const [uploadedFile, setUploadedFile] = useState(null);
+
+  const handleStartAnalysis = (file) => {
+    setUploadedFile(file);
+  };
+
+  const handleBackToUpload = () => {
+    setUploadedFile(null);
+  };
 
   return (
     <Routes>
@@ -103,7 +115,3 @@ export default function App() {
     </AuthProvider>
   );
 }
-
-
-
-
