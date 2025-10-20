@@ -6,14 +6,25 @@ const fs = require('fs').promises;
 const { authenticateToken } = require('../middleware/auth');
 const { Upload, Case } = require('../models');
 
+const PYTHON_BIN = process.platform === 'win32'
+  ? path.join(__dirname, '..', 'venv', 'Scripts', 'python.exe')     // Windows + Git Bash
+  : path.join(__dirname, '..', 'venv', 'bin', 'python');            // macOS/Linux
+
 /**
  * Run CLIP analysis to compare two images
  */
 async function runClipAnalysis(img1Path, img2Path, threshold = 0.32) {
   return new Promise((resolve, reject) => {
     const pythonScript = path.join(__dirname, '..', 'clip_service.py');
-    const python = spawn('python', [pythonScript, img1Path, img2Path, threshold.toString()]);
+    const python = spawn(PYTHON_BIN, [
+      pythonScript,
+      'compare',
+      img1Path,
+      img2Path,
+      String(threshold)
+    ]);
     
+
     let stdout = '';
     let stderr = '';
     
@@ -93,7 +104,7 @@ router.post('/compare', authenticateToken, async (req, res, next) => {
     }
     
     // Run CLIP analysis
-    console.log(`Running CLIP comparison between: ${upload1.fileName} and ${upload2.fileName}`);
+    console.log(`Running CLIP comparison between: ${upload1.originalName} and ${upload2.originalName}`);
     const result = await runClipAnalysis(img1Path, img2Path, threshold);
     
     // Optionally save results to uploads
@@ -181,7 +192,7 @@ router.post('/batch-compare', authenticateToken, async (req, res, next) => {
             same_room: comparison.same_room
           });
         } catch (error) {
-          console.error(`Failed to compare ${uploads[i].fileName} and ${uploads[j].fileName}:`, error);
+          console.error(`Failed to compare ${uploads[i].originalName} and ${uploads[j].originalName}:`, error);
         }
       }
     }

@@ -19,6 +19,10 @@ const truforRoutes = require('./routes/trufor');
 const nonescapeRoutes = require('./routes/nonescape');
 const metadataRoutes = require('./routes/metadata');
 const clipRoutes = require('./routes/clip');
+const clipTagsRoutes = require('./routes/clip_tags');
+const clipSearchRoutes = require('./routes/clip_search');
+
+
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -84,7 +88,8 @@ app.use('/api/trufor', truforRoutes);
 app.use('/api/nonescape', nonescapeRoutes);
 app.use('/api/metadata', metadataRoutes);
 app.use('/api/clip', clipRoutes);
-
+app.use('/api/clip-tags', clipTagsRoutes);
+app.use('/api/clip-search', clipSearchRoutes);
 
 // Serve static files (uploads, reports) with proper headers
 app.use('/uploads', express.static('uploads', {

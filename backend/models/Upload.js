@@ -118,7 +118,12 @@ module.exports = (sequelize, DataTypes) => {
       //   file_info: { size_bytes, sha256, extension, actual_type },
       //   analyzed_at: timestamp
       // }
-      }
+      },
+      metadata: {
+      type: DataTypes.JSONB,
+      allowNull: true,
+      comment: 'Arbitrary per-upload metadata (e.g., clipTagging, clip comparison caches)'
+    }
   }, {
     tableName: 'Uploads',
     timestamps: true,
