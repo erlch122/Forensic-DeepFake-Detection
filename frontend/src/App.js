@@ -12,7 +12,6 @@ import Dashboard from "./pages/Dashboard";
 // Cases
 import CasesPage from "./pages/CasesPage";
 import CaseDetailPage from "./pages/CaseDetailPage";
-
 import ResultPage from "./components/ResultPage/ResultPage";
 import ProtectedRoute from "./ProtectedRoute";
 import { AuthProvider, useAuth } from "./AuthContext";
@@ -23,18 +22,6 @@ import "./App.css";
 function AppRoutes() {
   const { user, setUser, ready } = useAuth();
   if (!ready) return <div className="loading">Loading...</div>;
-
-
-  // ===== Upload / Result Flow State =====
-  const [uploadedFile, setUploadedFile] = useState(null);
-
-  const handleStartAnalysis = (file) => {
-    setUploadedFile(file);
-  };
-
-  const handleBackToUpload = () => {
-    setUploadedFile(null);
-  };
 
   return (
     <Routes>
@@ -100,6 +87,15 @@ function AppRoutes() {
           </ProtectedRoute>
         }
       />
+      <Route path="/results" element={<ResultPage />} />
+      <Route
+        path="/uploads/:id"
+        element={
+          <ProtectedRoute>
+            <ResultPage />
+          </ProtectedRoute>
+        }
+      />
 
       {/* Catch-all */}
       <Route path="*" element={<Navigate to="/login" replace />} />
@@ -108,7 +104,6 @@ function AppRoutes() {
 }
 
 export default function App() {
-  // ❌ No <BrowserRouter> here
   return (
     <AuthProvider>
       <AppRoutes />

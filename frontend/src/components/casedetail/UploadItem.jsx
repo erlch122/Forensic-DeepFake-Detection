@@ -19,22 +19,50 @@ export default function UploadItem({ upload, onView, onGenerated }) {
     if (!canGenerate) return;
 
     try {
-      await Api.generateReport(upload.id, {
-        // Optional extras:
-        // title: `Analysis Report - ${upload.id}`,
-        // comments: '',
-        // includeMetadata: true,
-        // includeHeatmap: true,
-      });
-      // Let parent refresh the case detail if it wants
+      const gen = await Api.generateReport(upload.id, {});
       if (onGenerated) onGenerated(upload);
-      // Or show a quick toast
-      alert("Report generation started / completed (check history or refresh).");
+      const repId = gen?.report?.id || gen?.id || gen?.reportId;
+      if (repId) {
+        // immediately download after generation
+        const res = await Api.downloadReport(repId);
+        if (res.ok) {
+          const blob = await res.blob();
+          const url = window.URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = `analysis_report_${upload.id}.pdf`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          window.URL.revokeObjectURL(url);
+          return;
+        }
+      }
+      alert("Report generated; open from the tag below if it did not auto-download.");
     } catch (e) {
       console.error(e);
       alert(e.message || "Failed to generate report");
     }
   };
+
+  const handleDownloadExisting = async () => {
+   try {
+     const res = await Api.downloadReport(upload?.report?.id);
+     if (!res.ok) throw new Error("Download failed");
+     const blob = await res.blob();
+     const url = window.URL.createObjectURL(blob);
+     const a = document.createElement("a");
+     a.href = url;
+     a.download = `analysis_report_${upload.id}.pdf`;
+     document.body.appendChild(a);
+     a.click();
+     a.remove();
+     window.URL.revokeObjectURL(url);
+   } catch (e) {
+     console.error(e);
+     alert(e.message || "Could not download report.");
+   }
+ };
 
   return (
     <div className={styles.upload}>
@@ -59,6 +87,11 @@ export default function UploadItem({ upload, onView, onGenerated }) {
               title={canGenerate ? "Generate PDF report" : "Report available after analysis completes"}
             >
               Generate Report
+            </button>
+          )}
+           {upload.report && (
+            <button className={styles.btn} onClick={handleDownloadExisting}>
+              Download Report
             </button>
           )}
         </div>

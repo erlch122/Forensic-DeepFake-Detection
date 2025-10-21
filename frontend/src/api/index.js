@@ -61,13 +61,13 @@ export const Api = {
     if (Array.isArray(data?.cases)) return data.cases;
     return [];
   },
-  getCase: (caseIdOrUuid) => api(`/api/cases/${encodeURIComponent(caseIdOrUuid)}`),
+  getCase: (caseId) => api(`/api/cases/${encodeURIComponent(caseId)}`),
 
   // ---- Uploads ----
-  uploadImage: ({ caseIdOrUuid, file, description }) => {
+  uploadImage: ({ caseId, file, description }) => {
     const form = new FormData();
     form.append("image", file);
-    form.append("caseId", caseIdOrUuid);
+    form.append("caseId", caseId);
     if (description) form.append("description", description);
     return api("/api/upload", { method: "POST", body: form, isForm: true });
   },
@@ -83,12 +83,34 @@ export const Api = {
     }),
 
   // ---- Reports per case ----
-  listReportsForCase: (caseIdOrUuid) =>
-    api(`/api/reports/case/${encodeURIComponent(caseIdOrUuid)}`),
+  listReportsForCase: (caseId) =>
+    api(`/api/reports/case/${encodeURIComponent(caseId)}`),
 
   // ---- History / Dashboard ----
   history: (params = {}) => api(`/api/history${qs(params)}`),
   historyStats: () => api("/api/history/stats"),
+
+  analyzeMetadata: (uploadId) =>
+  api(`/api/metadata/analyze/${encodeURIComponent(uploadId)}`, { method: "POST" }),
+
+  analyzeNonescape: (uploadId) =>
+    api(`/api/nonescape/analyze/${encodeURIComponent(uploadId)}`, { method: "POST" }),
+
+  analyzeTrufor: (uploadId) =>
+    api(`/api/trufor/analyze/${encodeURIComponent(uploadId)}`, { method: "POST" }),
+
+  // ---- Analyses: fetch results ----
+  getMetadataResults: (uploadId) =>
+    api(`/api/metadata/results/${encodeURIComponent(uploadId)}`),
+
+  getNonescapeResults: (uploadId) =>
+    api(`/api/nonescape/results/${encodeURIComponent(uploadId)}`),
+
+  getTruforResults: (uploadId) =>
+    api(`/api/trufor/results/${encodeURIComponent(uploadId)}`),
+
+  createCase: ({ title, description, priority = "medium" }) =>
+  api("/api/cases", { method: "POST", body: { title, description, priority } }),
 };
 
 export default Api;

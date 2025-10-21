@@ -4,6 +4,7 @@ import Breadcrumb from "../components/breadcrumb/BreadCrumb";
 import UploadItem from "../components/casedetail/UploadItem";
 import { Api } from "../api";
 import { adaptCaseDetail } from "../api/adapters";
+import { useNavigate } from "react-router-dom";
 
 const panelStyle = {
   border: "1px solid rgba(255,255,255,.08)",
@@ -27,6 +28,7 @@ export default function CaseDetailPage() {
   const [c, setCase] = useState(null);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState("");
+  const navigate = useNavigate();
 
   useEffect(() => {
     let alive = true;
@@ -134,7 +136,11 @@ export default function CaseDetailPage() {
             </div>
           )}
           {c.uploads.map((u) => (
-            <UploadItem key={u.id} upload={u} />
+            <UploadItem
+              key={u.id}
+              upload={u}
+              onView={(upload) => navigate(`/uploads/${upload.id}`)}
+            />
           ))}
         </div>
       </div>

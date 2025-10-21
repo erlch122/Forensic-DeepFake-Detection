@@ -28,7 +28,16 @@ const app = express();
 const PORT = process.env.PORT || 5000;
 
 // Security middleware
-app.use(helmet());
+app.use(helmet({
+  crossOriginResourcePolicy: false,   // disable CORP header entirely
+  crossOriginEmbedderPolicy: false    // disable COEP header
+}));
+app.use('/uploads', (req, res, next) => {
+  res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+  res.setHeader('Cross-Origin-Embedder-Policy', 'unsafe-none');
+  next();
+}, express.static(path.join(__dirname, 'uploads')));
+
 app.use(cors({
   origin: process.env.FRONTEND_URL || 'http://localhost:3000',
   credentials: true
@@ -56,7 +65,13 @@ if (process.env.NODE_ENV !== 'test') {
 // Create necessary directories on startup
 const createDirectories = async () => {
   const fs = require('fs').promises;
-  const directories = ['uploads', 'reports', 'uploads/temp'];
+  const directories = [
+    'uploads',
+    'uploads/temp',
+    'uploads/trufor_outputs',
+    'uploads/metadata_outputs',
+    'reports'
+  ];
   
   for (const dir of directories) {
     try {
@@ -90,16 +105,6 @@ app.use('/api/metadata', metadataRoutes);
 app.use('/api/clip', clipRoutes);
 app.use('/api/clip-tags', clipTagsRoutes);
 app.use('/api/clip-search', clipSearchRoutes);
-
-// Serve static files (uploads, reports) with proper headers
-app.use('/uploads', express.static('uploads', {
-  maxAge: '1d',
-  setHeaders: (res, path) => {
-    if (path.endsWith('.png') || path.endsWith('.jpg') || path.endsWith('.jpeg')) {
-      res.setHeader('Content-Type', 'image/' + path.split('.').pop());
-    }
-  }
-}));
 
 app.use('/reports', express.static('reports', {
   maxAge: '1d',
