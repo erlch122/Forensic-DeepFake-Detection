@@ -1,15 +1,37 @@
 // src/api/index.js
-const BASE_URL = process.env.REACT_APP_API_URL || "";
+//const BASE_URL = process.env.REACT_APP_API_URL || "";
+
+// --- pick up API base from Vite env ---
+const RAW_BASE =
+  (typeof import.meta !== "undefined" && import.meta.env && (
+    import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL
+  )) ||
+  process.env.REACT_APP_API_URL ||
+  process.env.REACT_APP_API_BASE_URL ||
+  "";
+
+const BASE_URL = RAW_BASE.replace(/\/+$/, ""); // strip trailing slashes
 
 if (typeof window !== "undefined") {
-  console.log("[API] BASE_URL =", BASE_URL || "(empty → same-origin)"); // one-time debug
+  console.log("[API] BASE_URL =", BASE_URL || "(empty → same-origin)");
 }
 
+
+// function authHeader() {
+//   const h = {};
+//   const t = localStorage.getItem("accessToken");          // <-- ensure your Login stores under "token"
+//   console.log("this is the access token"+t);
+//   if (t) h["Authorization"] = `Bearer ${t}`;
+//   return h;
+// }
+
 function authHeader() {
-  const h = {};
-  const t = localStorage.getItem("accessToken");          // <-- ensure your Login stores under "token"
-  if (t) h["Authorization"] = `Bearer ${t}`;
-  return h;
+  const t =
+    localStorage.getItem("accessToken") ||
+    localStorage.getItem("token") ||
+    sessionStorage.getItem("accessToken") ||
+    sessionStorage.getItem("token");
+  return t ? { Authorization: `Bearer ${t}` } : {};
 }
 
 function qs(obj) {
@@ -89,6 +111,27 @@ export const Api = {
   // ---- History / Dashboard ----
   history: (params = {}) => api(`/api/history${qs(params)}`),
   historyStats: () => api("/api/history/stats"),
+
+  // ===== Admin: Users =====
+  adminListUsers: (params = {}) =>
+    api(`/api/auth/users${qs(params)}`),
+
+  adminCreateUser: (payload) =>
+    api(`/api/auth/admin/create-user`, { method: "POST", body: payload }),
+
+  adminUpdateUser: (userId, payload) =>
+    api(`/api/auth/users/${encodeURIComponent(userId)}`, { method: "PUT", body: payload }),
+
+  adminDeleteUser: (userId) =>
+    api(`/api/auth/users/${encodeURIComponent(userId)}`, { method: "DELETE" }),
+
+  adminResetPassword: (userId, newPassword) =>
+    api(`/api/auth/admin/reset-password/${encodeURIComponent(userId)}`, {
+      method: "POST",
+      body: { newPassword },
+    }),
+
+  adminStats: () => api(`/api/auth/admin/stats`),
 };
 
 export default Api;

@@ -70,10 +70,6 @@ module.exports = (sequelize, DataTypes) => {
       type: DataTypes.BOOLEAN,
       defaultValue: true
     },
-    isVerified: {
-      type: DataTypes.BOOLEAN,
-      defaultValue: false
-    },
     lastLogin: {
       type: DataTypes.DATE,
       allowNull: true

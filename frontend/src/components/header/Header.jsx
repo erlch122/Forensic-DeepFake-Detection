@@ -4,31 +4,35 @@ import { useAuth } from "../../AuthContext";
 import "./Header.css";
 
 // ===== Icons =====
-import HomeIcon from "./Home.png";
 import UploadIcon from "../UploadComponents/UploadIcon.png";
 import HistoryIcon from "./AnalysisHistory.png";
 import HelpIcon from "./Help.png";
+import AdminIcon from "./Admin.png"; // Optional — add if you have one
 
 /**
  * Header Component
  * ----------------
- * Renders the top navigation bar including:
- * - Brand (left side)
- * - Navigation links (center/right side)
- * - User profile pill (far right)
+ * Renders the top navigation bar with role-based links:
+ * - Analysts/Managers: Upload, History, Help, Profile
+ * - Admins: Admin Panel, Profile
  */
 const Header = () => {
-  const location = useLocation(); // Get current path from React Router
+  const location = useLocation();
   const { user } = useAuth();
 
-  // Define navigation links for header (excluding profile, and no Reports tab)
-const navLinks = [
-  { to: "/", label: "Home", icon: HomeIcon },
-  { to: "/upload", label: "Upload", icon: UploadIcon },
-  { to: "/cases", label: "Analysis History", icon: HistoryIcon }, // <-- change here
-  { to: "/help", label: "Help", icon: HelpIcon },
-];
+  if (!user) return null; // no header if not logged in
 
+  // Default nav links for analysts & managers
+  let navLinks = [
+    { to: "/upload", label: "Upload", icon: UploadIcon },
+    { to: "/cases", label: "Analysis History", icon: HistoryIcon },
+    { to: "/help", label: "Help", icon: HelpIcon },
+  ];
+
+  // If admin, override with only Admin Panel
+  if (user.role === "admin") {
+    navLinks = [{ to: "/admin", label: "Admin Panel", icon: AdminIcon }];
+  }
 
   return (
     <header className="header">
@@ -49,8 +53,11 @@ const navLinks = [
         })}
 
         <div className="header__user">
-          <Link to="/profile" className={location.pathname === "/profile" ? "active" : ""}>
-            {user?.firstName || "Profile"} {/* show first name or fallback */}
+          <Link
+            to="/profile"
+            className={location.pathname === "/profile" ? "active" : ""}
+          >
+            {user?.firstName || "Profile"}
           </Link>
         </div>
       </nav>
@@ -59,3 +66,5 @@ const navLinks = [
 };
 
 export default Header;
+
+
