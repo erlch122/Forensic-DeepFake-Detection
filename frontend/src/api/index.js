@@ -111,6 +111,26 @@ export const Api = {
 
   createCase: ({ title, description, priority = "medium" }) =>
   api("/api/cases", { method: "POST", body: { title, description, priority } }),
+
+  // ---- CLIP ----
+  analyzeClip: (uploadId, payload = {}) =>
+    api(`/api/clip-tags/analyze/${encodeURIComponent(uploadId)}`, { method: "POST", body: payload }),
+
+  getClipResults: (uploadId) =>
+    api(`/api/clip-tags/results/${encodeURIComponent(uploadId)}`),
+
+  // ---- CLIP Compare ----
+  clipCompare: ({ uploadId1, uploadId2, threshold }) =>
+    api(`/api/clip/compare`, {
+      method: "POST",
+      body: { uploadId1, uploadId2, threshold },
+    }),
+
+  clipBatchCompare: ({ uploadIds, threshold }) =>
+    api(`/api/clip/batch-compare`, {
+      method: "POST",
+      body: { uploadIds, threshold },
+    }),
 };
 
 export default Api;

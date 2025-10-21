@@ -79,16 +79,18 @@ export default function ResultPage() {
         setUploadId(up.id);
 
         // 2) results
-        const [metaRes, nonescapeRes, truforRes] = await Promise.allSettled([
+        const [metaRes, nonescapeRes, truforRes,clipRes] = await Promise.allSettled([
           Api.getMetadataResults(up.id),
           Api.getNonescapeResults(up.id),
           Api.getTruforResults(up.id),
+          Api.getClipResults(up.id)
         ]);
 
         const r = {
           metadata: metaRes.status === "fulfilled" ? metaRes.value?.metadata : null,
           nonescape: nonescapeRes.status === "fulfilled" ? nonescapeRes.value?.nonescape : null,
           trufor: truforRes.status === "fulfilled" ? truforRes.value?.trufor : null,
+          clip: clipRes.status === "fulfilled" ? (clipRes.value?.tagging || clipRes.value) : null,
         };
 
         if (!alive) return;
@@ -117,7 +119,7 @@ export default function ResultPage() {
   );
   const nonescapePct = useMemo(() => pct(results?.nonescape?.confidence), [results]);
   const highRisk =
-    truforScorePct >= 70 || nonescapePct >= 70 || (results?.metadata?.risk_score || 0) >= 0.7;
+    truforScorePct >= 70 || nonescapePct >= 90 || (results?.metadata?.risk_score || 0) >= 0.7;
 
   const API_BASE = process.env.REACT_APP_API_URL || "";
   const heatmapUrl = results?.trufor?.heatmap_path
@@ -210,19 +212,19 @@ export default function ResultPage() {
             <h3>Analysis Summary</h3>
 
             <div className="summary-item">
-              <p className="k">GAN / TruFor Score</p>
-              <div className="bar">
-                <div className="fill" style={{ width: `${truforScorePct}%` }} />
-              </div>
-              <span className="v">{truforScorePct}%</span>
-            </div>
-
-            <div className="summary-item">
-              <p className="k">Nonescape Confidence</p>
+              <p className="k">Deepfake Confidence score (Nonescape)</p>
               <div className="bar">
                 <div className="fill" style={{ width: `${nonescapePct}%` }} />
               </div>
               <span className="v">{nonescapePct}%</span>
+            </div>
+
+            <div className="summary-item">
+              <p className="k">Tampered Confidence score (Trufor)</p>
+              <div className="bar">
+                <div className="fill" style={{ width: `${truforScorePct}%` }} />
+              </div>
+              <span className="v">{truforScorePct}%</span>
             </div>
 
             <div className="summary-item">
@@ -239,8 +241,8 @@ export default function ResultPage() {
         {/* four tabs */}
         <div className="tabs">
           <button className={activeTab === "metadata" ? "active" : ""} onClick={() => setActiveTab("metadata")}>Metadata</button>
-          <button className={activeTab === "trufor" ? "active" : ""} onClick={() => setActiveTab("trufor")}>TruFor</button>
           <button className={activeTab === "nonescape" ? "active" : ""} onClick={() => setActiveTab("nonescape")}>Nonescape</button>
+          <button className={activeTab === "trufor" ? "active" : ""} onClick={() => setActiveTab("trufor")}>TruFor</button>
           <button className={activeTab === "clip" ? "active" : ""} onClick={() => setActiveTab("clip")}>CLIP</button>
         </div>
 
@@ -366,7 +368,49 @@ export default function ResultPage() {
           {activeTab === "clip" && (
             <div className="tab-content">
               <h4>CLIP</h4>
-              <p className="muted">CLIP similarity and tags will appear here.</p>
+              {!results?.clip ? (
+                <p className="muted">No CLIP results yet.</p>
+              ) : (
+                <>
+                  {/* Summary
+                  <div className="subtle" style={{ marginBottom: 10 }}>
+                    <strong>Threshold:</strong> {results.clip.threshold ?? 0.15}
+                    {results.clip.analyzed_at ? (
+                      <> · <strong>Analyzed:</strong> {String(results.clip.analyzed_at).replace("T"," ").replace("Z","")}</>
+                    ) : null}
+                  </div> */}
+
+                  {/* Top tags with mini bars */}
+                  <h5 style={{ margin: "8px 0 6px" }}>Tags</h5>
+                  <div className="clip-tags">
+                    {(results.clip.tags || []).map((t, i) => (
+                      <div key={`${t.label}-${i}`} className="clip-row">
+                        <div className="clip-label">{t.label}</div>
+                        <div className="clip-bar">
+                          <div className="clip-fill" style={{ width: `${Math.round((t.confidence || 0) * 100)}%` }} />
+                        </div>
+                        <div className="clip-score">{Math.round((t.confidence || 0) * 100)}%</div>
+                      </div>
+                    ))}
+                    {(!results.clip.tags || results.clip.tags.length === 0) && (
+                      <div className="muted">No tags found.</div>
+                    )}
+                  </div>
+
+                  {/* Suggested labels
+                  <h5 style={{ margin: "12px 0 6px" }}>Suggested Labels</h5>
+                  <div className="clip-chips">
+                    {(results.clip.suggested_tags || []).map((s, i) => (
+                      <span key={`${s.label}-${i}`} className="chip">
+                        {s.label}{typeof s.confidence === "number" ? ` · ${Math.round(s.confidence * 100)}%` : ""}
+                      </span>
+                    ))}
+                    {(!results.clip.suggested_tags || results.clip.suggested_tags.length === 0) && (
+                      <div className="muted">No suggestions.</div>
+                    )}
+                  </div> */}
+                </>
+              )}
             </div>
           )}
         </div>

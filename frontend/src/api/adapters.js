@@ -13,6 +13,21 @@ const prettyBytes = (bytes) => {
 const latest = (arr = []) =>
   [...arr].sort((a, b) => (b?.createdAt || "").localeCompare(a?.createdAt || ""))[0];
 
+// Prefer a stored displayName, otherwise build: CASE-123 — 03 — IMG_1234.jpg
+function displayTitle(u, caseCode) {
+  if (u?.metadata?.displayName) return u.metadata.displayName;
+
+  const code = u?.humanCaseId || caseCode || "";
+  const ordinal =
+    typeof u?.uploadOrder === "number"
+      ? String(u.uploadOrder).padStart(2, "0")
+      : undefined;
+  const name = u?.originalName || u?.filename || u?.id || "upload";
+
+  const parts = [code, ordinal, name].filter(Boolean);
+  return parts.length ? parts.join(" — ") : name;
+}
+
 // ---- Cases list item (from GET /api/cases -> { cases:[...] }) ----
 // Backend case includes: { id, caseId, title, status, priority, createdAt, caseUploads:[...] }
 export function adaptCaseListItem(c) {
@@ -25,9 +40,11 @@ export function adaptCaseListItem(c) {
     flagged: ["high", "urgent"].includes(c.priority),
     uploads: (c.caseUploads || []).map((u) => ({
       id: u.id,
+      title: displayTitle(u, c.caseId),
       at: (u.createdAt || "").replace("T", " ").slice(0, 16),
-      size: "",
-      notes: "",
+      size: prettyBytes(u.fileSize),
+      notes: u.originalName || u.filename || "",
+      fileName: u.originalName || u.filename || "",
       status: u.status || undefined,
       report: null,               // list view stays lightweight
     })),
@@ -48,9 +65,11 @@ export function adaptCaseDetail(c) {
       const r = latest(u.uploadReports || []);
       return {
         id: u.id,
+        title: displayTitle(u, c.caseId),
         at: (u.createdAt || "").replace("T", " ").slice(0, 16),
-        size: "",
-        notes: "",
+        size: prettyBytes(u.fileSize),
+        notes: u.originalName || u.filename || "",
+        fileName: u.originalName || u.filename || "",
         status: u.status || undefined,
         report: r ? { id: r.id, name: r.title, status: "ok", createdAt: r.createdAt } : null,
       };
@@ -59,12 +78,11 @@ export function adaptCaseDetail(c) {
 }
 
 // ---- History row (from GET /api/history) ----
-// Adjust these aliases if your /api/history includes different names.
-// Common backend includes: relatedCase (with creator), uploader, uploadReports
 export function adaptHistoryItem(u) {
   const r = latest(u.uploadReports || []);
   return {
     id: u.id,
+    title: displayTitle(u, u.relatedCase?.caseId),
     at: (u.createdAt || "").replace("T", " ").slice(0, 16),
     size: prettyBytes(u.fileSize),
     notes: u.originalName || u.filename || "",

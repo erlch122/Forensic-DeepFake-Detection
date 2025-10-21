@@ -122,19 +122,22 @@ const UploadComponent = () => {
         Api.analyzeMetadata(uploadId),
         Api.analyzeNonescape(uploadId),
         Api.analyzeTrufor(uploadId),
+        Api.analyzeClip(uploadId, { topK: 8, threshold: 0.15 })
       ]);
 
       // 3) Fetch results
-      const [metaRes, nonescapeRes, truforRes] = await Promise.allSettled([
+      const [metaRes, nonescapeRes, truforRes,clipRes] = await Promise.allSettled([
         Api.getMetadataResults(uploadId),
         Api.getNonescapeResults(uploadId),
         Api.getTruforResults(uploadId),
+        Api.getClipResults(uploadId)
       ]);
 
       const results = {
         metadata: metaRes.status === "fulfilled" ? metaRes.value?.metadata : null,
         nonescape: nonescapeRes.status === "fulfilled" ? nonescapeRes.value?.nonescape : null,
         trufor: truforRes.status === "fulfilled" ? truforRes.value?.trufor : null,
+        clip:      clipRes.status    === "fulfilled" ? (clipRes.value?.tagging || clipRes.value) : null,
         uploadId,
       };
 
