@@ -80,17 +80,28 @@
   border-radius: 4px;
 }
 
-/* Risk tag & labels */
-.risk-tag.high {
+/* Risk tag */
+.risk-tag {
   display: inline-block;
-  background: #fdeaea;
-  color: #b30000;
   padding: 6px 10px;
   border-radius: 6px;
   font-weight: 600;
   margin-top: 10px;
   font-size: var(--text-13);
 }
+
+/* existing */
+.risk-tag.high {
+  background: #fdeaea;
+  color: #b30000;
+}
+
+/* NEW: green authentic */
+.risk-tag.authentic {
+  background: #e8fbef;  /* soft green */
+  color: #17823a;       /* deep green text */
+}
+
 .label.safe {
   color: #1f9d55;
   font-weight: 600;
@@ -136,12 +147,24 @@
 /* 4-column info grid (full width) */
 .grid4 {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, minmax(0, 1fr)); /* <- minmax(0,1fr) prevents content from widening a column */
   gap: 12px;
   margin-top: 12px;
   width: 100%;
 }
 .grid4.fullwidth { width: 100%; } /* explicit for clarity */
+
+/* Allow grid items to shrink within their columns */
+.grid4 .cell { 
+  min-width: 0; 
+}
+
+/* Let long values (like Creator Tool / Hash) wrap instead of expanding the cell */
+.grid4 .cell .v {
+  overflow-wrap: anywhere;  /* modern wrap */
+  word-break: break-word;   /* fallback */
+}
+
 
 @media (max-width: 1024px) { .grid4 { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 640px)  { .grid4 { grid-template-columns: 1fr; } }
@@ -264,3 +287,4 @@
   font-size: var(--text-12);
   font-weight: 600;
 }
+

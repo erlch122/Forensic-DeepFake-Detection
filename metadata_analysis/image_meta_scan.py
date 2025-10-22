@@ -16,7 +16,8 @@ IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".tif", ".tiff", ".heic", ".heif", ".webp
 EDIT_TOOL_HINTS = [
     "adobe","photoshop","lightroom","camera raw","premiere","after effects","gimp",
     "canva","picsart","snapseed","meitu","facetune","topaz","remini","luminar",
-    "midjourney","stable diffusion","stablediffusion","comfyui","novelai","dall·e","dalle"
+    "midjourney","stable diffusion","stablediffusion","comfyui","novelai","dall·e","dalle",
+    "affinity","affinity photo","affinityphoto","serif"
 ]
 
 # Weighted scores
@@ -154,7 +155,10 @@ def check_rules(path: pathlib.Path, exif: Dict[str, Any], a_type: str) -> List[D
 
     # 1) edit traces (keyword search)
     text_fields = []
-    for k in ("Software","CreatorTool","XMPToolkit","History","ImageDescription","ProfileDescription"):
+    for k in (
+        "Software","CreatorTool","XMPToolkit","History","HistorySoftwareAgent",
+        "WriterName","ReaderName","ImageDescription","ProfileDescription"
+    ):
         v = exif.get(k)
         if isinstance(v,str) and v.strip(): text_fields.append((k,v))
     found_tools = []
@@ -276,9 +280,10 @@ def analyse_image(file_path: pathlib.Path, exiftool_ver: str) -> Dict[str, Any]:
     suspicion = score(issues)
 
     exif_sample_keys = [
-        "FileType","MIMEType","Make","Model","Software","CreatorTool","XMPToolkit",
+         "FileType","MIMEType","Make","Model","Software","CreatorTool","XMPToolkit",
+        "HistorySoftwareAgent","WriterName","ReaderName",
         "DateTimeOriginal","CreateDate","ModifyDate","GPSLatitude","GPSLongitude",
-        "ImageWidth","ImageHeight",
+        "ImageWidth","ImageHeight","ColorSpace",
     ]
     exif_sample = {k: exif.get(k) for k in exif_sample_keys if exif.get(k) is not None}
 

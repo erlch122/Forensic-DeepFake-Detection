@@ -17,8 +17,8 @@ export default function HelpDocumentation() {
 
   // List of FAQ questions and answers
   const faqs = [
-    { q: "What is Error Level Analysis (ELA)?", a: "ELA detects inconsistencies in image compression to highlight potential manipulations." },
-    { q: "How does GAN detection work?", a: "GAN detection identifies AI-generated images using pattern recognition and machine learning algorithms." },
+    { q: "How does Tampering Detection work?", a: "Our Tampering Detection uses the Trufor pre-trained model, which specialises in identifying digitally manipulated images through the extraction of high-level and low-level traces through a transformer-based fusion architecture that combines the RGB image and a learned noise-sensitive fingerprint." },
+    { q: "How does Deepfake Detection work?", a: "Our Deepfake Detection uses the Nonescape pre-trained model, which specialises in identifying AI-generated images / Deepfakes using pattern recognition and machine learning algorithms." },
     { q: "What file formats are supported?", a: "JPEG and PNG are supported." },
     { q: "How accurate are the analysis results?", a: "Results are probabilistic and intended as guidance; they are not legally binding evidence." },
     { q: "What are the legal considerations?", a: "Always comply with privacy laws and obtain proper authorisation before analysing sensitive images." },

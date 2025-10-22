@@ -13,6 +13,11 @@ const panelStyle = {
   padding: 16,
 };
 
+// dark text colors already used elsewhere in this app
+const TEXT_DARK = "#0f172a";   // deep slate
+const TEXT_MUTED = "#374151";  // slate-700
+
+
 const chip = {
   padding: "6px 10px",
   borderRadius: 999,
@@ -20,6 +25,10 @@ const chip = {
   border: "1px solid rgba(255,255,255,.06)",
   fontSize: ".78rem",
   color: "#b7c0ce",
+  background: "rgba(15,23,42,.06)",       // faint deep-slate
+  border: "1px solid rgba(15,23,42,.15)", // deep-slate border
+  fontSize: ".78rem",
+  color: TEXT_DARK
 };
 
 export default function CaseDetailPage() {
@@ -31,7 +40,7 @@ export default function CaseDetailPage() {
 
   // NEW: selection + threshold + results
   const [selected, setSelected] = useState([]); // array of uploadIds
-  const [threshold, setThreshold] = useState(0.32); // default matches backend
+  const [threshold, setThreshold] = useState(0.60); // default matches backend
   const [comparing, setComparing] = useState(false);
   const [compareResult, setCompareResult] = useState(null); // { mode: 'pair'|'batch', data: ... }
   const [showResults, setShowResults] = useState(false);
@@ -80,11 +89,11 @@ export default function CaseDetailPage() {
       if (selected.length === 2) {
         // Pairwise endpoint
         const [uploadId1, uploadId2] = selected;
-        const res = await Api.clipCompare({ uploadId1, uploadId2, threshold: Number(threshold) || 0.32 });
+        const res = await Api.clipCompare({ uploadId1, uploadId2, threshold: Number(threshold) || 0.60 });
         setCompareResult({ mode: "pair", data: res });
       } else {
         // Batch endpoint
-        const res = await Api.clipBatchCompare({ uploadIds: selected, threshold: Number(threshold) || 0.32 });
+        const res = await Api.clipBatchCompare({ uploadIds: selected, threshold: Number(threshold) || 0.60 });
         setCompareResult({ mode: "batch", data: res });
       }
       setShowResults(true);
@@ -104,7 +113,7 @@ export default function CaseDetailPage() {
 
   if (loading) {
     return (
-      <div style={{ maxWidth: 1100, margin: "0 auto", padding: 24 }}>
+      <div style={{ maxWidth: 1100, margin: "0 auto", padding: 24, color: TEXT_DARK }}>
         Loading case details…
       </div>
     );
@@ -112,20 +121,22 @@ export default function CaseDetailPage() {
 
   if (err || !c) {
     return (
-      <div style={{ maxWidth: 1100, margin: "0 auto", padding: 24 }}>
+      <div style={{ maxWidth: 1100, margin: "0 auto", padding: 24, color: TEXT_DARK }}>
         {err || "Case not found"}
       </div>
     );
   }
 
   return (
-    <div style={{ maxWidth: 1100, margin: "0 auto", padding: 24 }}>
-      <Breadcrumb
-        items={[
-          { label: "Cases", to: "/cases" },
-          { label: `${c.id} · ${c.title}` },
-        ]}
-      />
+    <div style={{ maxWidth: 1100, margin: "0 auto", padding: 24, color: TEXT_DARK }}>
+        <div style={{ color: "#0f172a", fontWeight: 600 }}>
+          <Breadcrumb
+            items={[
+              { label: "Cases", to: "/cases" },
+              { label: `${c.id} · ${c.title}` },
+            ]}
+          />
+        </div>
 
       <div style={panelStyle}>
         <div
@@ -146,7 +157,7 @@ export default function CaseDetailPage() {
                 border: "1px solid rgba(37,99,235,.35)",
                 fontSize: ".75rem",
                 fontWeight: 700,
-                color: "#e7eaf0",
+                color: TEXT_DARK,
               }}
             >
               {c.id}
@@ -163,7 +174,7 @@ export default function CaseDetailPage() {
 
           {/* TOP RIGHT: threshold + compare button */}
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <label style={{ color: "#cfd6e3", fontSize: ".85rem" }}>
+            <label style={{ color: "#1e293b", fontSize: ".85rem", fontWeight: 600 }}>
               Threshold&nbsp;
               <input
                 type="number"
@@ -178,7 +189,7 @@ export default function CaseDetailPage() {
                   borderRadius: 8,
                   border: "1px solid rgba(255,255,255,.12)",
                   background: "rgba(255,255,255,.06)",
-                  color: "#e7eaf0",
+                  color: "#000000ff",
                 }}
                 title="Minimum similarity to consider 'same_room'"
               />
@@ -216,13 +227,7 @@ export default function CaseDetailPage() {
         <strong>Previous Analysis Uploads</strong>
         <div style={{ marginTop: 8 }}>
           {c.uploads.length === 0 && (
-            <div
-              style={{
-                textAlign: "center",
-                color: "#9aa3b2",
-                padding: 28,
-              }}
-            >
+            <div style={{ textAlign: "center", color: TEXT_MUTED, padding: 28 }}>
               No uploads yet.
             </div>
           )}

@@ -23,7 +23,7 @@ def cosine_similarity(feature_a, feature_b):
     """Calculate cosine similarity between two feature vectors"""
     return (feature_a @ feature_b.T).item()
 
-def analyze_same_room(img1_path, img2_path, threshold=0.32):
+def analyze_same_room(img1_path, img2_path, threshold=0.60):
     """
     Analyze if two images are from the same room
     Returns similarity score and boolean decision
@@ -44,7 +44,7 @@ def analyze_same_room(img1_path, img2_path, threshold=0.32):
     except Exception as e:
         return {"error": str(e)}
 
-def batch_analyze(image_paths, threshold=0.32):
+def batch_analyze(image_paths, threshold=0.60):
     """
     Analyze multiple image pairs
     Returns similarity matrix
@@ -251,7 +251,7 @@ if __name__ == "__main__":
         
         img1_path = sys.argv[2]
         img2_path = sys.argv[3]
-        threshold = float(sys.argv[4]) if len(sys.argv) > 4 else 0.32
+        threshold = float(sys.argv[4]) if len(sys.argv) > 4 else 0.60
         
         result = analyze_same_room(img1_path, img2_path, threshold)
         print(json.dumps(result))

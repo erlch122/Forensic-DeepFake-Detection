@@ -253,9 +253,9 @@ const UploadComponent = () => {
         <div className="panel">
           <h3 className="panel__title">Analysis Types</h3>
           <div className="analysis-types">
-            <div className="analysis-card"><h4>ELA Analysis</h4><p>Error Level Analysis…</p></div>
-            <div className="analysis-card"><h4>GAN Detection</h4><p>AI-powered detection…</p></div>
-            <div className="analysis-card"><h4>Metadata Analysis</h4><p>EXIF data extraction…</p></div>
+            <div className="analysis-card"><h4>Deepfake Detection</h4><p>Nonescape model</p></div>
+            <div className="analysis-card"><h4>Tampering Detection</h4><p>Trufor model</p></div>
+            <div className="analysis-card"><h4>Metadata Analysis</h4><p>EXIF data extraction</p></div>
           </div>
         </div>
 

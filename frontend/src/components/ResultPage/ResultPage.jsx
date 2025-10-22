@@ -117,6 +117,10 @@ export default function ResultPage() {
     () => pct(results?.trufor?.score ?? results?.trufor?.confidence),
     [results]
   );
+  const metaSuspPct = useMemo(
+  () => pct(results?.metadata?.suspicion_score),
+  [results]
+);
   const nonescapePct = useMemo(() => pct(results?.nonescape?.confidence), [results]);
   const highRisk =
     truforScorePct >= 70 || nonescapePct >= 90 || (results?.metadata?.risk_score || 0) >= 0.7;
@@ -129,7 +133,31 @@ export default function ResultPage() {
     ? `${API_BASE}/${String(results.trufor.confidence_path).replace(/\\/g, "/")}`
     : null;
 
-  const ex = results?.metadata?.exif_summary || {};
+  
+  const ex = useMemo(() => {
+    const s = results?.metadata?.exif_summary;
+    if (s) return s;
+
+    const d = results?.metadata?.exif_data;
+    if (!d) return {};
+
+    
+    return {
+      make: d.Make,
+      model: d.Model,
+      software: d.Software,
+      creator_tool: d.CreatorTool,
+      datetime_original: d.DateTimeOriginal,
+      create_date: d.CreateDate,
+      modify_date: d.ModifyDate,
+      gps_latitude: d.GPSLatitude,
+      gps_longitude: d.GPSLongitude,
+      color_space: d.ColorSpace,
+      image_width: d.ImageWidth,
+      image_height: d.ImageHeight,
+    };
+  }, [results]);
+
   const fileInfo = results?.metadata?.file_info || {};
   const issues = results?.metadata?.issues || [];
 
@@ -228,13 +256,31 @@ export default function ResultPage() {
             </div>
 
             <div className="summary-item">
+              <p className="k">Metadata Suspicion Score</p>
+              <div className="bar">
+                <div className="fill" style={{ width: `${metaSuspPct}%` }} />
+              </div>
+              <span className="v">{metaSuspPct}%</span>
+            </div>
+
+            {/* <div className="summary-item">
               <p className="k">Metadata Risk</p>
               <span className={results?.metadata?.has_suspicious_metadata ? "label warning" : "label safe"}>
                 {results?.metadata?.has_suspicious_metadata ? "Suspicious" : "OK"}
               </span>
             </div>
 
-            {highRisk && <div className="risk-tag high">High Risk</div>}
+            <div className="cell">
+              <div className="k">Suspicion Score</div>
+              <div className="v">{Math.round(results?.metadata?.suspicion_score ?? 0)} / 100</div>
+            </div> */}
+
+            {/* risk tag */}
+            {highRisk ? (
+              <div className="risk-tag high">High Risk</div>
+            ) : (
+              <div className="risk-tag authentic">Authentic</div>
+            )}
           </div>
         </div>
 
@@ -261,6 +307,14 @@ export default function ResultPage() {
                 <div className="cell">
                   <div className="k">Modified</div>
                   <div className="v">{prettyDate(ex.modify_date)}</div>
+                </div>
+                <div className="cell">
+                  <div className="k">Software</div>
+                  <div className="v">{ex.software || "—"}</div>
+                </div>
+                <div className="cell">
+                  <div className="k">Creator Tool</div>
+                  <div className="v">{ex.creator_tool || "—"}</div>
                 </div>
                 <div className="cell">
                   <div className="k">Created</div>
@@ -305,12 +359,17 @@ export default function ResultPage() {
                 <>
                   <h5 className="mt-16">Issues</h5>
                   <ul className="issues">
-                    {issues.map((it, i) => (
-                      <li key={i}>
-                        <strong>{it.type}</strong>
-                        {it.detail ? ` — ${it.detail}` : ""}
-                      </li>
-                    ))}
+                    {issues.map((it, i) => {
+                      const reason = it.detail || it.why; // <- include `why`
+                      const extra = it.fields || it.field_values;
+                      return (
+                        <li key={i}>
+                          <strong>{it.type}</strong>
+                          {reason ? ` — ${reason}` : ""}
+                          {extra ? <> <code className="mono">{JSON.stringify(extra)}</code></> : null}
+                        </li>
+                      );
+                    })}
                   </ul>
                 </>
               )}

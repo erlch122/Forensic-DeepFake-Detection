@@ -137,6 +137,10 @@ function calculateMetadataRiskScore(data) {
   return parseFloat(normalizedScore.toFixed(3));
 }
 
+function firstStr(...vals) {
+  return vals.find(v => typeof v === "string" && v.trim()) || undefined;
+}
+
 /**
  * POST /api/metadata/analyze/:uploadId
  * Analyze an uploaded image's metadata
@@ -173,6 +177,23 @@ router.post('/analyze/:uploadId', authenticateToken, async (req, res, next) => {
     console.log(`Running metadata analysis on: ${imagePath}`);
     const result = await runMetadataAnalysis(imagePath);
     
+    // Build a compact summary the frontend can read directly
+    const d = result.exif_sample || {};
+    const exif_summary = {
+      make: d.Make,
+      model: d.Model,
+      software: firstStr(d.Software, d.CreatorTool, d.HistorySoftwareAgent, d.WriterName, d.ReaderName),
+      creator_tool: d.CreatorTool,
+      datetime_original: d.DateTimeOriginal,
+      create_date: d.CreateDate,
+      modify_date: d.ModifyDate,
+      gps_latitude: d.GPSLatitude,
+      gps_longitude: d.GPSLongitude,
+      color_space: d.ColorSpace,
+      image_width: d.ImageWidth,
+      image_height: d.ImageHeight,
+    };
+
     // Calculate risk score
     const riskScore = calculateMetadataRiskScore(result);
     const hasIssues = result.issues && result.issues.length > 0;
@@ -186,6 +207,7 @@ router.post('/analyze/:uploadId', authenticateToken, async (req, res, next) => {
         suspicion_score: result.suspicion_score || 0,
         has_suspicious_metadata: hasIssues,
         exif_data: result.exif_sample || {},
+        exif_summary,
         file_info: {
           size_bytes: result.size_bytes,
           sha256: result.sha256,
@@ -211,17 +233,7 @@ router.post('/analyze/:uploadId', authenticateToken, async (req, res, next) => {
           extension: result.extension,
           actual_type: result.actual_type
         },
-        exif_summary: {
-          make: result.exif_sample?.Make,
-          model: result.exif_sample?.Model,
-          software: result.exif_sample?.Software,
-          creator_tool: result.exif_sample?.CreatorTool,
-          datetime_original: result.exif_sample?.DateTimeOriginal,
-          create_date: result.exif_sample?.CreateDate,
-          modify_date: result.exif_sample?.ModifyDate,
-          gps_latitude: result.exif_sample?.GPSLatitude,
-          gps_longitude: result.exif_sample?.GPSLongitude
-        }
+        exif_summary
       }
     });
     

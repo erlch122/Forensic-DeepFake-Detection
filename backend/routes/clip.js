@@ -13,7 +13,7 @@ const PYTHON_BIN = process.platform === 'win32'
 /**
  * Run CLIP analysis to compare two images
  */
-async function runClipAnalysis(img1Path, img2Path, threshold = 0.32) {
+async function runClipAnalysis(img1Path, img2Path, threshold = 0.60) {
   return new Promise((resolve, reject) => {
     const pythonScript = path.join(__dirname, '..', 'clip_service.py');
     const python = spawn(PYTHON_BIN, [
@@ -143,7 +143,7 @@ router.post('/compare', authenticateToken, async (req, res, next) => {
  */
 router.post('/batch-compare', authenticateToken, async (req, res, next) => {
   try {
-    const { uploadIds, threshold = 0.32 } = req.body;
+    const { uploadIds, threshold = 0.60 } = req.body;
     
     if (!Array.isArray(uploadIds) || uploadIds.length < 2) {
       return res.status(400).json({ error: 'At least 2 uploadIds are required' });
@@ -216,7 +216,7 @@ router.post('/batch-compare', authenticateToken, async (req, res, next) => {
  */
 router.post('/same-room', authenticateToken, async (req, res, next) => {
   try {
-    const { img1, img2, threshold = 0.32 } = req.body;
+    const { img1, img2, threshold = 0.60 } = req.body;
     
     if (!img1 || !img2) {
       return res.status(400).json({ error: 'Both img1 and img2 paths are required' });
