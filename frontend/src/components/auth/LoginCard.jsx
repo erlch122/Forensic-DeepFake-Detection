@@ -16,6 +16,36 @@ export default function LoginCard() {
   const [loading, setLoading] = useState(false);
   const nav = useNavigate();
 
+  const migrateTokensToSession = () => {
+    try {
+      // Prefer anything already in sessionStorage; otherwise pull from localStorage
+      const lsAccess =
+        sessionStorage.getItem("accessToken") ||
+        sessionStorage.getItem("token") ||
+        localStorage.getItem("accessToken") ||
+        localStorage.getItem("token");
+
+      const lsRefresh =
+        sessionStorage.getItem("refreshToken") ||
+        localStorage.getItem("refreshToken");
+
+      if (lsAccess) {
+        sessionStorage.setItem("accessToken", lsAccess);
+        sessionStorage.setItem("token", lsAccess);
+      }
+      if (lsRefresh) {
+        sessionStorage.setItem("refreshToken", lsRefresh);
+      }
+
+      // Clean up any lingering localStorage tokens so closing tab logs you out
+      localStorage.removeItem("accessToken");
+      localStorage.removeItem("token");
+      localStorage.removeItem("refreshToken");
+    } catch {
+      // no-op
+    }
+  };
+
   const onSubmit = async (e) => {
     e.preventDefault();
     setErr("");
@@ -37,6 +67,10 @@ export default function LoginCard() {
 
     try {
       await login(key, password);
+
+      // ⬇️ Move tokens into sessionStorage so they vanish when the tab closes
+      migrateTokensToSession();
+
       nav("/upload", { replace: true });
     } catch (e2) {
       setErr(e2.message || "Unable to sign in.");
@@ -134,3 +168,4 @@ export default function LoginCard() {
     </div>
   );
 }
+

@@ -9,16 +9,42 @@ import EditProfilePage from "./pages/EditProfilePage";
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
 import Dashboard from "./pages/Dashboard";
-
-// Cases
 import CasesPage from "./pages/CasesPage";
 import CaseDetailPage from "./pages/CaseDetailPage";
+import AdminPage from "./pages/AdminPage";
 
 import ProtectedRoute from "./ProtectedRoute";
-import { AuthProvider, useAuth } from "./AuthContext";
+import { useAuth } from "./AuthContext";
 
 import "./index.css";
 import "./App.css";
+
+// --- token boot cleanup: if no session token, wipe any local tokens ---
+(() => {
+  try {
+    const hasSession =
+      sessionStorage.getItem("accessToken") ||
+      sessionStorage.getItem("token");
+    if (!hasSession) {
+      localStorage.removeItem("accessToken");
+      localStorage.removeItem("token");
+      localStorage.removeItem("refreshToken");
+    }
+  } catch {}
+})();
+
+
+function RoleLanding() {
+  const { user, ready } = useAuth();
+  if (!ready) return <div className="loading">Loading...</div>;
+  if (!user) return <Navigate to="/login" replace />;
+  // Signed in: send admin to /admin, everyone else to /upload
+  return user.role === "admin" ? (
+    <Navigate to="/admin" replace />
+  ) : (
+    <Navigate to="/upload" replace />
+  );
+}
 
 function AppRoutes() {
   const { user, setUser, ready } = useAuth();
@@ -26,16 +52,31 @@ function AppRoutes() {
 
   return (
     <Routes>
-      {/* Public */}
-      <Route path="/" element={<Navigate to="/login" replace />} />
-      <Route path="/login" element={<Login />} />
+      {/* Landing: role-aware */}
+      <Route path="/" element={<RoleLanding />} />
+
+      {/* Public auth pages */}
+      <Route
+        path="/login"
+        element={user ? <RoleLanding /> : <Login />}
+      />
       <Route path="/signup" element={<Signup />} />
 
-      {/* Protected */}
+      {/* Admin-only */}
+      <Route
+        path="/admin"
+        element={
+          <ProtectedRoute roles={["admin"]}>
+            <AdminPage />
+          </ProtectedRoute>
+        }
+      />
+
+      {/* Analyst/Manager */}
       <Route
         path="/dashboard"
         element={
-          <ProtectedRoute>
+          <ProtectedRoute roles={["analyst", "manager"]}>
             <Dashboard />
           </ProtectedRoute>
         }
@@ -43,23 +84,15 @@ function AppRoutes() {
       <Route
         path="/upload"
         element={
-          <ProtectedRoute>
+          <ProtectedRoute roles={["analyst", "manager"]}>
             <UploadPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/help"
-        element={
-          <ProtectedRoute>
-            <HelpPage />
           </ProtectedRoute>
         }
       />
       <Route
         path="/cases"
         element={
-          <ProtectedRoute>
+          <ProtectedRoute roles={["analyst", "manager"]}>
             <CasesPage user={user} />
           </ProtectedRoute>
         }
@@ -67,15 +100,25 @@ function AppRoutes() {
       <Route
         path="/cases/:id"
         element={
-          <ProtectedRoute>
+          <ProtectedRoute roles={["analyst", "manager"]}>
             <CaseDetailPage user={user} />
+          </ProtectedRoute>
+        }
+      />
+
+      {/* Shared (any signed-in user) */}
+      <Route
+        path="/help"
+        element={
+          <ProtectedRoute roles={["analyst", "manager", "admin"]}>
+            <HelpPage />
           </ProtectedRoute>
         }
       />
       <Route
         path="/profile"
         element={
-          <ProtectedRoute>
+          <ProtectedRoute roles={["analyst", "manager", "admin"]}>
             <UserProfilePage user={user} />
           </ProtectedRoute>
         }
@@ -83,27 +126,22 @@ function AppRoutes() {
       <Route
         path="/edit-profile"
         element={
-          <ProtectedRoute>
+          <ProtectedRoute roles={["analyst", "manager", "admin"]}>
             <EditProfilePage user={user} setUser={setUser} />
           </ProtectedRoute>
         }
       />
 
       {/* Catch-all */}
-      <Route path="*" element={<Navigate to="/login" replace />} />
+      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
 }
 
 export default function App() {
-  // ❌ No <BrowserRouter> here
-  return (
-    <AuthProvider>
-      <AppRoutes />
-    </AuthProvider>
-  );
+  // index.js already wraps <BrowserRouter> and <AuthProvider>
+  return <AppRoutes />;
 }
-
 
 
 
