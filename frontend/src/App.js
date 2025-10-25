@@ -19,6 +19,21 @@ import { useAuth } from "./AuthContext";
 import "./index.css";
 import "./App.css";
 
+// --- token boot cleanup: if no session token, wipe any local tokens ---
+(() => {
+  try {
+    const hasSession =
+      sessionStorage.getItem("accessToken") ||
+      sessionStorage.getItem("token");
+    if (!hasSession) {
+      localStorage.removeItem("accessToken");
+      localStorage.removeItem("token");
+      localStorage.removeItem("refreshToken");
+    }
+  } catch {}
+})();
+
+
 function RoleLanding() {
   const { user, ready } = useAuth();
   if (!ready) return <div className="loading">Loading...</div>;

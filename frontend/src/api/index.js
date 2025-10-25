@@ -1,6 +1,4 @@
 // src/api/index.js
-//const BASE_URL = process.env.REACT_APP_API_URL || "";
-
 // --- pick up API base from Vite env ---
 const RAW_BASE =
   (typeof import.meta !== "undefined" && import.meta.env && (
@@ -15,15 +13,6 @@ const BASE_URL = RAW_BASE.replace(/\/+$/, ""); // strip trailing slashes
 if (typeof window !== "undefined") {
   console.log("[API] BASE_URL =", BASE_URL || "(empty → same-origin)");
 }
-
-
-// function authHeader() {
-//   const h = {};
-//   const t = localStorage.getItem("accessToken");          // <-- ensure your Login stores under "token"
-//   console.log("this is the access token"+t);
-//   if (t) h["Authorization"] = `Bearer ${t}`;
-//   return h;
-// }
 
 function authHeader() {
   const t =
@@ -54,31 +43,44 @@ async function api(path, { method = "GET", body, headers = {}, isForm = false } 
 
   if (res.status === 204) return null;
 
+  // ---------- CHANGED: preserve server error details ----------
   if (!res.ok) {
-    let msg = res.statusText;
-    try {
-      const j = await res.json();
-      msg = j?.error || j?.message || msg;
-    } catch {
-      const txt = await res.text().catch(() => "");
-      if (txt) msg = txt;
+    const ct = res.headers.get("content-type") || "";
+    if (ct.includes("application/json")) {
+      let data = null;
+      try { data = await res.json(); } catch {}
+      const message =
+        (data && (data.error || data.message)) ||
+        res.statusText ||
+        `HTTP ${res.status}`;
+      const err = new Error(message);
+      if (data && typeof data === "object") {
+        err.details = data.details; // <-- field-level errors kept
+        err.data = data;            // full payload if you want it
+      }
+      err.status = res.status;
+      throw err;
+    } else {
+      let text = "";
+      try { text = await res.text(); } catch {}
+      const err = new Error(text || res.statusText || `HTTP ${res.status}`);
+      err.status = res.status;
+      throw err;
     }
-    throw new Error(msg || `HTTP ${res.status}`);
   }
+  // ------------------------------------------------------------
 
   const ct = res.headers.get("content-type") || "";
   return ct.includes("application/json") ? res.json() : res;
 }
 
 export const Api = {
-  // Quick sanity check endpoint (optional, if you added it on backend)
+  // Quick sanity check endpoint (optional)
   me: () => api("/api/me"),
 
   // ---- Cases ----
-  // Always return a plain array to the caller
   listCases: async (params = {}) => {
     const data = await api(`/api/cases${qs(params)}`);
-    // unwrap the envelope if present
     if (Array.isArray(data)) return data;
     if (Array.isArray(data?.cases)) return data.cases;
     return [];
@@ -135,3 +137,5 @@ export const Api = {
 };
 
 export default Api;
+
+
