@@ -39,29 +39,21 @@ This forensic tool provides investigators and analysts with a robust platform fo
 - Local Authentication: Secure username/password system for closed environments
 - Password Reset: Tokenised password reset via email SMTP verification
 - Session Management: JWT-based authentication with refresh tokens
+- Role-aware endpoints: Admin > Manager > Analyst scope enforced in middleware.
 
 ### Detection Capabilities
 
 **Supported Media Formats:**
 - Images: JPG/PNG/TIFF (robust handling of 8/16-bit, grayscale/alpha, and EXIF rotation)
 
-**Detection Models (Ensemble):**
+### Detection Models (Ensemble)
 
-1. **Global Tampering Classifier** (image-level)
-   - CLIP/SigLIP-family vision encoder (ViT backbone)
-   - Outputs: label {real, fake} and confidence (0–1)
-   - Optional calibration (Temperature Scaling) for more reliable probabilities
+| Capability | Model | What it does | Output |
+|---|---|---|---|
+| AI-generated classification | **Nonescape** | Binary classifier (real vs AI-generated). ViT + EfficientNet. | `confidence` ∈ [0,1] (e.g., > **0.85** ⇒ highly likely AI-generated) |
+| Forgery localization | **TruFor** | Transformer fusing RGB semantics + Noiseprint++ to spot Photoshop-like edits. | Heatmap + mask + confidence map for manipulated regions |
+| Content/context | **CLIP (OpenAI)** | Scene/semantic tags and cross-image similarity. | Top-k labels with scores; similarity scores for “same-room / same-scene” checks |
 
-2. **Pixel-level Forgery Localization** (mask)
-   - HiFi-Net (CVPR'23 / IJCV'24) distance-to-center method
-   - Computes per-pixel distance to learned "real-pixel center"
-   - Outputs: Binary mask and continuous score map for heatmaps/overlays
-   - Tiling for high-resolution images: sliding window at original resolution
-
-3. **Forensic Heuristics**
-   - Metadata/EXIF analysis (camera, software, GPS)
-   - Compression/resampling cues
-   - Perceptual hashes for near-duplicate checks
 
 ### Metadata Analysis Detectors
 
@@ -84,6 +76,7 @@ This forensic tool provides investigators and analysts with a robust platform fo
 
 ### Data Management & Search
 
+- **Case-based hierarchy**: Uploads and reports are grouped per case to preserve chain-of-custody and investigator workflows.
 - **Advanced Filtering**: Search by case ID, date range, status, analyst
 - **Upload History**: Comprehensive tracking of all file uploads
 - **Statistics Dashboard**: Analytics for processed images, detection rates
@@ -93,15 +86,15 @@ This forensic tool provides investigators and analysts with a robust platform fo
 ### Performance & Limitations
 
 **Performance:**
-- Images: typically 1–3 s/image on a Colab-class GPU
-- Metadata: < 0.5 s/image (ExifTool + hashing)
-- Tiling increases runtime for high-resolution images
+- **GPU**: ~**10–30 s/image** for Nonescape + TruFor + metadata.
+- **Metadata**: < **0.5 s/image** (ExifTool + hashing).
+- **Local/offline**: Instant case filtering, search, login.
 
 **Known Limits:**
-- Heavy recompression/re-saves
-- Extreme low light/motion blur
-- Very subtle/low-contrast edits
-- Metadata can be absent or scrubbed by platforms
+- Heavy recompression/re-saves can erase tell-tale traces.
+- Extreme low light / motion blur.
+- Subtle micro-edits below the noise floor.
+- Missing/stripped metadata (e.g., social media re-exports).
 
 ## Technology Used
 
@@ -127,12 +120,12 @@ This forensic tool provides investigators and analysts with a robust platform fo
 - **FFmpeg** - Media processing and thumbnail generation
 
 ### Machine Learning & Metadata Analysis
-- **Python 3.x** – Runtime for analysis and ML integration
-- **ExifTool (Phil Harvey)** – High-fidelity EXIF/XMP extraction
-- **Metadata Analyzer** (custom Python script) – Magic-bytes type detection, EXIF/XMP consistency checks
-- **Pytest** – Automated unit and integration tests
-- **FFmpeg** – Media handling in analysis workflows
-- **Node ↔ Python Bridge** – Backend invokes analyzer as subprocess
+- **Nonescape** – AI-generated image classifier (ViT + EfficientNet), confidence ∈ [0,1]; threshold commonly set at **0.85**.
+- **TruFor** – Transformer-based tamper localization (RGB semantics + Noiseprint++) with heatmap/mask outputs.
+- **CLIP (OpenAI)** – Semantic labeling and cross-image similarity for context validation.
+- **Python 3.x** – ML runtime; **Node ↔ Python bridge** via subprocess for analysis services.
+- **ExifTool (Phil Harvey)** – Robust EXIF/XMP extraction.
+- **Pytest** – Automated unit tests for metadata rules.
 
 ### Testing
 - **Jest** – Unit and integration testing framework (frontend & backend)
@@ -145,67 +138,96 @@ This forensic tool provides investigators and analysts with a robust platform fo
 
 ```
 project-root/
-├── frontend/                         # React frontend
-│   ├── public/                        # Static files (favicon, manifest, index.html)
-│   │   └── index.html                 # Main HTML template
-│   ├── src/                           # React source code
-│   │   ├── components/                # Reusable UI components
-│   │   │   ├── header/                # Header/navigation components
-│   │   │   │   ├── Header.jsx         # Header layout and logic
-│   │   │   │   └── Header.css         # Header styling
-│   │   │   └── UploadComponents/      # File upload UI
-│   │   │       ├── UploadComponent.jsx# Drag-and-drop upload
-│   │   │       └── UploadComponent.css# Upload styling
-│   │   ├── services/                  # API and auth services
-│   │   │   ├── ApiService.js          # HTTP requests
-│   │   │   └── AuthService.js         # Auth-related requests
-│   │   ├── App.js                      # Main app entry component
-│   │   ├── UploadPage.jsx              # Page for file upload & results
-│   │   ├── index.js                     # React DOM entry
-│   │   └── index.css                    # Global styles
-│   ├── package.json                    # Frontend dependencies
-│   └── README.md                        # Frontend instructions
+├── .vscode/
+├── .gitignore
+├── CODING_STANDARDS.md
+├── README.md
 
-├── backend/                          # Node.js + Express backend
-│   ├── index.js                       # Main server (API entry)
-│   ├── analyze.py                     # Python model analysis
-│   ├── routes/                        # API route definitions
-│   │   ├── analyze.js                 # Calls analyze.py
-│   │   ├── auth.js                     # Auth routes
-│   │   ├── cases.js                     # Case management
-│   │   ├── history.js                   # User analysis history
-│   │   ├── reports.js                   # Download reports
-│   │   └── upload.js                   # File uploads
-│   ├── models/                        # DB models
+├── frontend/                           # React frontend
+│   ├── public/                         # Static files (favicon, index.html, manifest, etc.)
+│   ├── src/                            # App source (components, pages, services, styles)
+│   ├── .env                            # Frontend env (gitignored in repo best practice)
+│   ├── .gitignore
+│   ├── package.json
+│   ├── package-lock.json
+│   └── README.md
+
+├── backend/                            # Node.js + Express backend
+│   ├── index.js                        # API entrypoint (Express app)
+│   ├── package.json
+│   ├── package-lock.json
+│   ├── .env                            # Backend env (gitignored)
+│   ├── .env.example                    # Sample env config
+│   ├── uploads/                        # User-uploaded files
+│   ├── reports/                        # Generated JSON/PDF reports, heatmaps, overlays
+│   ├── venv/                           # (Optional) Python venv for backend services
+
+│   ├── middleware/                     # Express middleware
+│   │   ├── auth.js
+│   │   ├── errorHandler.js
+│   │   └── validation.js
+
+│   ├── models/                         # Sequelize models
 │   │   ├── Case.js
 │   │   ├── Report.js
 │   │   ├── Upload.js
 │   │   ├── User.js
-│   │   └── index.js                     # Model aggregator
-│   ├── middleware/                     # Express middleware
-│   │   ├── auth.js                     # Auth checks
-│   │   ├── errorHandler.js             # Error handling
-│   │   └── validation.js               # Input validation
-│   ├── utils/                          # Helper utilities
-│   │   ├── email.js                     # Email sending
-│   │   ├── ffmpeg.js                    # Video/audio utils
-│   │   └── jwt.js                       # JWT helper functions
-│   ├── uploads/                         # User-uploaded files
-│   ├── scripts/                         # Utility scripts (db seeding, debugging)
-│   │   ├── debug-users-both.js
-│   │   └── recreate-users.js
-│   ├── tests/                           # Unit and integration tests
-│   │   ├── unit/
-│   │   ├── admin.test.js
-│   │   ├── auth.test.js
-│   │   ├── integration.test.js
-│   │   └── reportAccess.test.js
-│   ├── package.json                     # Backend dependencies
-│   └── .env                             # Environment variables (gitignored)
+│   │   └── index.js
 
-├── .gitignore                           # Git ignore rules
-├── README.md                             # Project overview & instructions
-└── CODING_STANDARDS.md                   # Coding standards guide
+│   ├── routes/                         # API route definitions (modular per service)
+│   │   ├── analyze.js                  # Orchestrates end-to-end analysis
+│   │   ├── auth.js                     # Auth endpoints (login, refresh, etc.)
+│   │   ├── cases.js                    # Case CRUD / hierarchy
+│   │   ├── history.js                  # User analysis history
+│   │   ├── reports.js                  # Report downloads
+│   │   ├── upload.js                   # File uploads
+│   │   ├── metadata.js                 # EXIF/metadata analysis endpoints
+│   │   ├── nonescape.js                # Nonescape classification endpoints
+│   │   ├── trufor.js                   # TruFor localization endpoints
+│   │   ├── clip.js                     # CLIP semantic labels
+│   │   ├── clip_search.js              # CLIP similarity (same-room/context)
+│   │   └── clip_tags.js                # CLIP tag utilities
+
+│   ├── utils/
+│   │   ├── ffmpeg.js                   # Video/audio helpers (thumbnails, etc.)
+│   │   └── jwt.js                      # JWT helpers
+
+│   ├── scripts/                        # Maintenance / seeding scripts
+│   │   ├── debug-users-both.js
+│   │   ├── recreate-users.js
+│   │   └── seedCaseWithUploadsAndReports.js
+
+│   ├── analyze.py                      # Legacy bridge/runner for analysis (kept)
+│   ├── clip_service.py                 # CLIP service (labels/similarity)
+│   ├── trufor_service.py               # TruFor heatmap/mask service
+│   ├── trufor_cli.py                   # TruFor CLI wrapper
+│   ├── nonescape_service.py            # Nonescape classifier service
+│   ├── test_clip.py                    # CLIP service smoke tests
+│   └── test_output.json                # Sample output fixture
+
+├── metadata_analysis/                  # Standalone metadata scanner (Python)
+│   ├── image_meta_scan.py              # EXIF/XMP + heuristics + JSON/MD outputs
+│   ├── tools/                          # exiftool binary lives here
+│   ├── samples/                        # Example inputs
+│   ├── outputs/                        # Example outputs
+│   ├── metadata_tests_full/            # Test corpus
+│   └── pytest.ini                      # Pytest config
+
+├── nonescape/                          # Nonescape model package & weights
+│   ├── nonescape/                      # Python package
+│   ├── examples/
+│   ├── nonescape-v0.safetensors        # Model weights
+│   ├── requirements.txt
+│   ├── README.md
+│   └── setup.py
+
+├── trufor/                             # TruFor resources
+│   ├── docs/
+│   ├── test_docker/                    # Requirements/env for TruFor tests
+│   └── TruFor_train_test/              # Reference code & assets
+
+└── venv/                               # (Optional) repo-level Python venv
+
 ```
 
 ## Installation
@@ -262,7 +284,23 @@ project-root/
 
 5. **Machine Learning Model Setup**
    ```bash
-   # Still configuring
+   # Nonescape
+   cd nonescape
+   python -m venv .venv && (.venv\Scripts\activate || source .venv/bin/activate)
+   pip install -r requirements.txt
+   # Weights are included as: nonescape-v0.safetensors
+   
+   # TruFor
+   cd ../trufor
+   python -m venv .venv && (.venv\Scripts\activate || source .venv/bin/activate)
+   # TruFor uses the provided service/CLI in backend/trufor_service.py and backend/trufor_cli.py
+   pip install -r test_docker/requirements.txt  # or the requirements in docs as applicable
+   
+   # Backend (bridges to Python services)
+   cd ../backend
+   npm install
+   # analyze.py invokes Nonescape/TruFor; ensure Python envs are activated or paths configured in .env
+   cp .env.example .env
    ```
 
 ## Usage
@@ -271,11 +309,12 @@ project-root/
 
 1. **Account Setup**: Receive account credentials from administrator
 2. **Case Creation**: Create new cases with descriptive titles and case IDs
-3. **File Upload**: Upload PNG/JPEG images to specific cases via drag-and-drop
-4. **Analysis Monitoring**: Track real-time analysis progress and status
-5. **Result Review**: Examine confidence scores, heatmaps, and detection results
-6. **Report Generation**: Create comprehensive PDF reports with custom comments
-7. **History Management**: Search and filter personal upload history
+3. **Select Case** before upload (enforces case-scoped storage and report grouping).
+4. **File Upload**: Upload PNG/JPEG images to specific cases via drag-and-drop
+5. **Run Analysis** to execute: Nonescape (AI-generated check) → TruFor (tamper heatmap) → Metadata scan.
+6. **Export** JSON/PDF reports for the case.
+7. **Result Review**: Examine confidence scores, heatmaps, and detection results
+8. **Report Generation**: Create comprehensive PDF reports with custom comments
 
 ### For Forensic Managers
 
@@ -306,19 +345,24 @@ project-root/
    - Optional tiling for high-res inputs; per-tile normalization to 256×256
 
 3. **Inference**
-   - Global classifier → label and confidence (optionally calibrated)
-   - HiFi-Net localization → binary mask and continuous score map
-   - Forensic heuristics → EXIF summary, compression/resampling hints
+   - **Nonescape** → global AI-generated score (`confidence ∈ [0,1]`; default threshold **0.85**).
+   - **TruFor** → tamper localization (heatmap, mask, confidence map).
+   - **Heuristics** → EXIF summary; compression/resampling hints.
+   - **(Optional)** **CLIP** → semantic labels + cross-image similarity.
+   > Heuristics augment model decisions but never override them; they surface inconsistencies that help analysts interpret Nonescape/TruFor outcomes.
 
 4. **Post-process**
-   - Mask cleanup (morphological operations, small-component filtering)
-   - Generate heatmap and overlay visualizations
-   - Video aggregation (if applicable): temporal aggregation of frame-wise results
+   - TruFor mask clean-up (morph ops, small-component filtering).
+   - Generate heatmap/overlay visualizations.
+   - Aggregate per-case findings into a single PDF/JSON report.
 
-5. **Report Generation**
+6. **Report Generation**
    - Assemble PDF with case metadata, methodology summary, global decision
    - Include representative frames, masks/heatmaps/overlays, model versions
    - Store JSON summary and file paths in PostgreSQL
+   - **CLIP utilities**: optional per-case tools for (1) image similarity (grouping by environment/context) and (2) semantic labels to interpret ambiguous content.
+   - **Downloads**: One-click **JSON** and **PDF** report export for offline evidence sharing.
+
 
 ### Quality Controls
 
@@ -341,35 +385,38 @@ project-root/
     "height": 4032,
     "mediaType": "image"
   },
-  "global": {
-    "label": "fake",
-    "confidence": 0.947,
-    "calibrated": true,
-    "threshold": 0.5
+  "classification": {
+    "model": "nonescape-v0",
+    "confidence": 0.91,
+    "threshold": 0.85,
+    "label": "ai_generated"
   },
   "localization": {
-    "maskPath": "reports/CASE-001/IMG_0001_mask.png",
-    "heatmapPath": "reports/CASE-001/IMG_0001_heat.png",
-    "overlayPath": "reports/CASE-001/IMG_0001_overlay.jpg",
-    "tile": { "enabled": true, "size": 384, "stride": 192 },
-    "radiusThreshold": 2.295
+    "model": "trufor-2025-10",
+    "heatmapPath": "reports/CASE-001/IMG_0001_trufor_heat.png",
+    "confidenceMapPath": "reports/CASE-001/IMG_0001_trufor_conf.png",
+    "maskPath": "reports/CASE-001/IMG_0001_trufor_mask.png"
   },
   "metadata": {
-    "exifSummary": { "Make": "Apple", "Software": "Photoshop 25.5", "GPS": null },
-    "anomalies": ["edited_software_detected"]
+    "summary": { "Make": "Apple", "Software": "Adobe Photoshop 25.5", "GPS": null },
+    "anomalies": ["edited_software_detected", "missing_capture_time"]
   },
-  "video": {
-    "frameRate": 2,
-    "framesAnalyzed": 120,
-    "frameDecisionRatio": 0.28,
-    "representativeFrames": [
-      "reports/CASE-001/vid_f034_overlay.jpg",
-      "reports/CASE-001/vid_f079_overlay.jpg"
+  "clip": {
+    "labels": [
+      { "text": "surveillance video", "score": 0.69 },
+      { "text": "indoor", "score": 0.66 }
+    ],
+    "similarity": [
+      { "other": "IMG_0002.jpg", "score": 0.82 }
     ]
   },
   "runtime": {
-    "modelVersion": "hifi-ijcv24+siglip2-2025-09",
-    "analyzeSeconds": 2.43
+    "analyzeSeconds": 41.2,
+    "models": {
+      "nonescape": "v0",
+      "trufor": "2025-10",
+      "clip": "ViT-B/32"
+    }
   }
 }
 ```
