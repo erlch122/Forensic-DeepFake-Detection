@@ -47,32 +47,48 @@
   gap: 16px; /* spacing between nav items */
 }
 
-/* ----- Nav Links (default state) ----- */
+.header__nav a.active,
+
 .header__nav a {
-  display: inline-flex;
+  display: flex;               /* flex for icon + text */
   align-items: center;
-  gap: 6px;
-  padding: 6px 12px;            /* consistent padding for all nav links */
+  gap: 8px;                    /* space between icon & text */
+  padding: 8px 14px;
   font-size: 14px;
   font-weight: 500;
   text-decoration: none;
   color: #333;
-  border-radius: 10px;           /* slightly rounded corners */
-  transition: background 0.2s, color 0.2s;
+  border-radius: 24px;         /* fully rounded pill for consistency */
+  transition: background 0.2s, color 0.2s, filter 0.2s;
 }
 
-/* Nav icons */
+/* Icon inside nav link */
 .header__nav a img {
   height: 20px;
   width: auto;
+  transition: filter 0.2s;
+  filter: invert(0);          /* default color */
 }
 
-/* ----- Active Link (pill style) ----- */
-.header__nav a.active,
-.header__nav a.header__upload-btn.active {
-  background: #0b0b13;
-  color: #ffffff !important;
-  border-radius: 24px;           /* fully rounded pill */
+/* Hover state for the whole link */
+.header__nav a:hover {
+  background-color: #0b0b13;
+  color: #fff;
+}
+
+/* Hover for icon inside hovered link */
+.header__nav a:hover img {
+  filter: invert(1);           /* make icon white */
+}
+
+/* Active link */
+.header__nav a.active {
+  background-color: #0b0b13;
+  color: #fff !important;
+}
+
+.header__nav a.active img {
+  filter: invert(1);
 }
 
 .header__nav a.active img,
@@ -117,13 +133,13 @@
 .header__user a {
   display: inline-flex;
   align-items: center;
-  padding: 9px 24px;             /* bigger padding for larger pill */
+  padding: 8px 14px;
+  border-radius: 24px;             
   background: #f2f2f2;           /* light grey background */
   color: #333;
   font-size: 14px;
   font-weight: 500;
   text-decoration: none;
-  border-radius: 30px;           /* fully rounded pill */
   transition: background 0.2s, color 0.2s;
 }
 

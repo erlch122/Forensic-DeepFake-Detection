@@ -147,6 +147,10 @@ router.post('/',
         where: { caseId: caseRecord.id }
       });
 
+      const ordinal = String(uploadCount + 1).padStart(2, "0");
+      const stem = path.parse(req.file.originalname).name; // filename w/o extension
+      const displayName = `${ordinal}_${stem}${path.extname(req.file.originalname)}`;
+
       // Create upload record
       const uploadRecord = await Upload.create({
         userId: req.user.id,
@@ -162,7 +166,8 @@ router.post('/',
         metadata: {
           description: description || '',
           uploadedAt: new Date(),
-          userAgent: req.get('User-Agent')
+          userAgent: req.get('User-Agent'),
+          displayName
         }
       });
 

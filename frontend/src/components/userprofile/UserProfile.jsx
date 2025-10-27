@@ -1,9 +1,10 @@
 // src/components/UserProfile.jsx
 import React from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import "./UserProfile.css";
 import UserIcon from "./UserIcon.png"; // placeholder avatar
 import Header from "../header/Header";  // site header component
+import { useAuth } from "../../AuthContext"; // <-- make sure you use auth context
 
 /**
  * UserProfile Component
@@ -15,6 +16,32 @@ import Header from "../header/Header";  // site header component
  * - user: object containing user data fields such as firstName, lastName, email, etc.
  */
 const UserProfile = ({ user }) => {
+
+  const navigate = useNavigate();
+  const { logout } = useAuth();
+
+
+  const handleLogout = async () => {
+    try {
+      await fetch("/api/auth/logout", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${localStorage.getItem("accessToken")}`,
+        },
+      });
+    } catch (err) {
+      console.error("Logout API failed", err);
+    } finally {
+      // Clear local storage and update context
+      localStorage.removeItem("accessToken");
+      localStorage.removeItem("refreshToken");
+      if (logout) logout(); // tell auth context user is logged out
+      navigate("/login", { replace: true }); // force redirect
+    }
+  };
+
+
   // Define profile fields to display
   const profileFields = [
     { label: "First Name", value: user.firstName },
@@ -68,15 +95,20 @@ const UserProfile = ({ user }) => {
             </div>
 
             {/* Action Buttons */}
-            <div className="profile-actions">
-              {/* Edit Profile */}
-              <Link to="/edit-profile">
-                <button className="btn-edit">Edit Profile</button>
-              </Link>
+              <div className="profile-actions">
+                {/* Edit Profile */}
+                <button
+                  className="btn btn-profile-edit"
+                  onClick={() => navigate("/edit-profile")}
+                >
+                  Edit Profile
+                </button>
 
-              {/* Logout */}
-              <button className="btn-logout">Log Out</button>
-            </div>
+                {/* Logout */}
+                <button className="btn btn-logout" onClick={handleLogout}>
+                  Log Out
+                </button>
+              </div>
           </div>
         </div>
       </div>

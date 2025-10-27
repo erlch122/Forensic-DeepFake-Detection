@@ -50,6 +50,22 @@ module.exports = (sequelize, DataTypes) => {
       allowNull: true,
       comment: 'Group name for manager oversight'
     },
+    firstName: {
+      type: DataTypes.STRING,
+      allowNull: false,
+      validate: {
+        notEmpty: true,
+        len: [1, 50]
+      }
+    },
+    lastName: {
+      type: DataTypes.STRING,
+      allowNull: false,
+      validate: {
+        notEmpty: true,
+        len: [1, 50]
+      }
+    },
     isActive: {
       type: DataTypes.BOOLEAN,
       defaultValue: true

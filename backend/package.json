@@ -11,7 +11,8 @@
     "db:seed": "node -e \"const {User} = require('./models'); User.create({username: 'admin', email: 'admin@example.com', password: 'Admin123!', role: 'admin'}).then(() => console.log('Admin user created')).catch(console.error)\"",
     "db:init": "node scripts/init-db.js",
     "db:reset": "node -e \"require('./models').sequelize.sync({force: true}).then(() => console.log('Database reset complete')).catch(console.error)\"",
-    "db:test": "node test-db.js"
+    "db:test": "node test-db.js",
+    "db:alter": "node -e \"require('./models').sequelize.sync({alter: true}).then(() => console.log('Database updated (alter)')).catch(console.error)\""
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

@@ -13,7 +13,17 @@ const registerValidation = [
   body('password')
     .isLength({ min: 8 })
     .matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&.#])[A-Za-z\d@$!%*?&.#]+$/)
-    .withMessage('Password must be at least 8 characters with uppercase, lowercase, number, and special character')
+    .withMessage('Password must be at least 8 characters with uppercase, lowercase, number, and special character'),
+  body('firstName')
+    .trim()
+    .notEmpty()
+    .withMessage('First name is required')
+    .isLength({ max: 50 }),
+  body('lastName')
+    .trim()
+    .notEmpty()
+    .withMessage('Last name is required')
+    .isLength({ max: 50 })
 ];
 
 const loginValidation = [
