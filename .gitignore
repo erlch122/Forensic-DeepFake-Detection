@@ -41,7 +41,6 @@ trufor/.git/
 **/*_conf.png
 backend/uploads/
 trufor/TruFor_train_test/auto_out/
-trufor/TruFor_train_test/dataset/
 trufor/test_docker/
 trufor/docs/
 nonescape/examples/
