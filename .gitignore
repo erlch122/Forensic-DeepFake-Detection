@@ -32,8 +32,6 @@ trufor/.git/
 
 # weights / checkpoints
 *.safetensors
-*.th
-*.pth
 *.pth.tar
 *.onnx
 

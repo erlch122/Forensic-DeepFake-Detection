@@ -233,11 +233,12 @@ project-root/
 ## Installation
 
 ### Prerequisites
-- Node.js 18+ and npm
-- Python 3.8+ and pip
-- PostgreSQL 12+
-- FFmpeg (for media processing)
-- Git
+Make sure the following are installed on your system:
+- **Node.js 18+** and **npm**
+- **Python 3.8+** and **pip**
+- **PostgreSQL 12+**
+- **FFmpeg** (for media processing)
+- **Git**
 
 ### Quick Start
 
@@ -247,21 +248,68 @@ project-root/
    ```
 
 2. **Backend Setup**
-   ```bash
-   cd backend
-   npm install
-   cp .env.example .env
-   # Configure your .env file with database and API credentials
-   npm run db:create
-   npm run dev
-   ```
+    ```bash
+      cd backend
+      npm install
+      cp .env.example .env
+    ```
+
+      **Configure your `.env` file** (open it with any text editor like Notepad):
+      
+      - **Database Configuration:**
+        - Replace `username` with your PostgreSQL username (default is usually `postgres`)
+        - Replace `password` with your PostgreSQL password
+        - Keep `localhost:5432` if PostgreSQL is running on your computer
+        - Keep the database name as `postgres` or change it to your database's name
+        
+        Example:
+    ```
+        DATABASE_URL=postgresql://postgres:YourPassword123@localhost:5432/postgres
+    ```
+
+      - **JWT Secrets (Security Keys):**
+        - Replace `JWT_SECRET` with a random string of at least 32 characters
+        - Replace `JWT_REFRESH_SECRET` with a different random string
+        - **Tip:** You can generate random strings using an online generator or by typing random characters
+        
+        Example:
+    ```
+        JWT_SECRET=a1b2c3d4e5f6789012345678901234567890abcdef1234567890abcdef123456
+        JWT_REFRESH_SECRET=9876543210fedcba0987654321fedcba098765432109876543210fedcba0987
+    ```
+
+      - **Frontend URL:**
+        - Keep as `http://localhost:3000` (this is where your frontend will run)
+
+      - **Python Path:**
+        - **Windows:** Find your Python installation. After setting up the TruFor virtual environment (step 5), use the path to the Python executable inside that environment.
+          - Example: `D:\IT-Project-Group62\trufor\.venv\Scripts\python.exe`
+          - To find it: Right-click on the trufor folder → Open in terminal → Run `where python` (after activating the virtual environment)
+        
+        - **macOS/Linux:** Usually just `python3` or the full path like `/usr/bin/python3`
+          - To find it: Open terminal → Run `which python3`
+        
+        Example:
+    ```
+        PYTHON_PATH=D:\Admin\Desktop\IT-Project-Group62\trufor\.venv\Scripts\python.exe
+    ```
+
+      - **Other Settings:**
+        - Leave `PORT=5000` unchanged
+        - Leave `NODE_ENV=development` unchanged
+        - Keep all other default values unless you have specific requirements
+
+      **Create the database and start the backend:**
+    ```bash
+      npm run db:create
+      npm start
+    ```
 
 3. **Frontend Setup**
    ```bash
    cd frontend
    npm install
    cp .env.example .env
-   # Configure API endpoint in .env
    npm start
    ```
 
@@ -271,36 +319,44 @@ project-root/
    python -m venv .venv
 
    # Windows PowerShell
-   .venv\Scripts\Activate.ps1
+   .venv\Scripts\activate
    # macOS/Linux
    source .venv/bin/activate
 
    # Install test deps
    pip install -U pip pytest
 
-   # Put exiftool.exe at: metadata_analysis/tools/exiftool.exe
-   metadata_analysis\tools\exiftool.exe -ver
+   # Check exiftool.exe exists at: metadata_analysis/tools/exiftool.exe
+   tools\exiftool.exe -ver
    ```
 
 5. **Machine Learning Model Setup**
+
+    - Download Weights from "https://drive.google.com/file/d/1bG03H2YtBB3o7PT27uwF6Okj9sB4bCYi/view?usp=drive_link"
+    - Move Weights "nonescape-v0.safetensors" into nonescape folder
    ```bash
-   # Nonescape
    cd nonescape
-   python -m venv .venv && (.venv\Scripts\activate || source .venv/bin/activate)
+   python -m venv .venv
+
+   # Windows PowerShell
+   .venv\Scripts\activate
+   # macOS/Linux
+   source .venv/bin/activate
+
    pip install -r requirements.txt
-   # Weights are included as: nonescape-v0.safetensors
+   
    
    # TruFor
    cd ../trufor
-   python -m venv .venv && (.venv\Scripts\activate || source .venv/bin/activate)
+   python -m venv .venv
+
+   # Windows PowerShell
+   .venv\Scripts\Activate.ps1
+   # macOS/Linux
+   source .venv/bin/activate
+
    # TruFor uses the provided service/CLI in backend/trufor_service.py and backend/trufor_cli.py
-   pip install -r test_docker/requirements.txt  # or the requirements in docs as applicable
-   
-   # Backend (bridges to Python services)
-   cd ../backend
-   npm install
-   # analyze.py invokes Nonescape/TruFor; ensure Python envs are activated or paths configured in .env
-   cp .env.example .env
+   # Copy the venv python path to the backend .env file, in this format  <The path to the Project repo>\IT-Project-Group62\trufor\venv\Scripts\python.exe
    ```
 
 ## Usage
