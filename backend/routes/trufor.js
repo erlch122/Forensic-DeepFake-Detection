@@ -7,7 +7,21 @@ const fsSync = require('fs');
 const { authenticateToken } = require('../middleware/auth');
 const { Upload, Case } = require('../models');
 
-const PYTHON = path.resolve(__dirname, '..', 'venv', 'Scripts', 'python.exe');
+// Resolve Python path safely (env may be relative)
+const envPy = process.env.PYTHON_PATH;
+const resolvedEnvPy = envPy
+  ? (path.isAbsolute(envPy) ? envPy : path.resolve(__dirname, '..', envPy))
+  : null;
+
+const PYTHON = resolvedEnvPy || (
+  process.platform === 'win32'
+    ? path.resolve(__dirname, '..', '.venv', 'Scripts', 'python.exe')
+    : path.resolve(__dirname, '..', '.venv', 'bin', 'python3')
+);
+
+console.log('[trufor] Using Python at:', PYTHON);
+
+// TruFor CLI in backend/
 const CLI = path.resolve(__dirname, '..', 'trufor_cli.py');
 
 const TRUFOR_OUTPUT_BASE = path.join(__dirname, '..', 'uploads', 'trufor_outputs');
@@ -32,7 +46,7 @@ async function runTruForAnalysis(imagePath) {
       return reject(new Error(`Image not found at ${absImage}`));
     }
 
-    const child = spawn(pythonPath, [pythonScript, imagePath, '--device', 'cpu'], {
+    const child = spawn(pythonPath, [pythonScript, absImage, '--device', 'cpu'], {
       cwd: path.join(__dirname, '..'),
       windowsHide: true
     });
@@ -78,7 +92,8 @@ async function runTruForAnalysis(imagePath) {
         const parsed = JSON.parse(stdout || '{}');
         resolve(parsed);
       } catch (finalErr) {
-        reject(new Error(`TruFor returned non-JSON output: ${stdout.trim()}`));
+        const msg = stdout.trim() || stderr.trim() || '(no output)';
+        reject(new Error(`TruFor returned non-JSON output: ${msg}`));
       }
     });
   });
@@ -330,7 +345,7 @@ router.get('/results/:uploadId', authenticateToken, async (req, res, next) => {
  */
 router.get('/status', async (req, res) => {
   try {
-    const pythonPath = process.env.PYTHON_PATH || 'python';
+    const pythonPath = PYTHON;
     const child = spawn(pythonPath, ['--version']);
     
     let out = '';
