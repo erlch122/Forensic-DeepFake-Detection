@@ -7,6 +7,18 @@ const fsSync = require('fs');
 const { authenticateToken } = require('../middleware/auth');
 const { Upload, Case } = require('../models');
 
+// Resolve Python path like in trufor.js
+const envPy = process.env.PYTHON_PATH;
+const resolvedEnvPy = envPy
+  ? (path.isAbsolute(envPy) ? envPy : path.resolve(__dirname, '..', envPy))
+  : null;
+const PYTHON = resolvedEnvPy || (
+  process.platform === 'win32'
+    ? path.resolve(__dirname, '..', '.venv', 'Scripts', 'python.exe')
+    : path.resolve(__dirname, '..', '.venv', 'bin', 'python3')
+);
+console.log('[metadata] Using Python at:', PYTHON);
+
 const METADATA_OUTPUT_BASE = path.join(__dirname, '..', 'uploads', 'metadata_outputs');
 fsSync.mkdirSync(METADATA_OUTPUT_BASE, { recursive: true });
 
@@ -42,12 +54,12 @@ async function runMetadataAnalysis(imagePath) {
       env.PATH = `${toolsDir}${path.delimiter}${env.PATH}`;
     }
 
-    const python = spawn('python', [
+    const python = spawn(PYTHON, [
       METADATA_SCRIPT,
       absImage,
       '--out',
       tempOutDir
-    ], { env });
+    ], { env, cwd: path.resolve(__dirname, '..', '..', 'metadata_analysis') });
     
     let stdout = '';
     let stderr = '';
@@ -61,7 +73,7 @@ async function runMetadataAnalysis(imagePath) {
     });
     
     python.on('error', (error) => {
-      reject(new Error(`Failed to start metadata process: ${error.message}`));
+      reject(new Error(`Failed to start metadata process: ${error.message} (cwd=${path.resolve(__dirname,'..','..','metadata_analysis')})`));
     });
     
     python.on('close', async (code) => {
@@ -74,15 +86,18 @@ async function runMetadataAnalysis(imagePath) {
       }
       
       try {
-        // Read the generated JSON file
+        
         const baseName = path.basename(absImage, path.extname(absImage));
-        const jsonFile = path.join(tempOutDir, `${baseName}.metadata.json`);
-        
-        if (!fsSync.existsSync(jsonFile)) {
-          throw new Error(`Metadata JSON not found at ${jsonFile}`);
+        const files = await fs.readdir(tempOutDir);
+        const jsonCandidates = files.filter(f => f.toLowerCase().endsWith('.json'));
+        if (!jsonCandidates.length) {
+          throw new Error(`No JSON produced in ${tempOutDir}. Files: ${files.join(', ')}`);
         }
-        
+        // Prefer a name containing the image basename, else take the first .json
+        const picked = jsonCandidates.find(f => f.includes(baseName)) || jsonCandidates[0];
+        const jsonFile = path.join(tempOutDir, picked);
         const jsonContent = await fs.readFile(jsonFile, 'utf-8');
+
         const result = JSON.parse(jsonContent);
         
         // Clean up temp directory
@@ -408,7 +423,7 @@ router.get('/status', async (req, res) => {
     const exiftoolExists = fsSync.existsSync(EXIFTOOL_PATH);
     
     // Check Python
-    const python = spawn('python', ['--version']);
+    const python = spawn(PYTHON, ['--version']);
     
     let out = '';
     python.stdout.on('data', d => out += d.toString());

@@ -1,5 +1,5 @@
-torch==2.7.1
-torchvision==0.22.1
+torch==2.9.0
+torchvision==0.24.0
 transformers==4.53.2
 safetensors==0.5.3
 Pillow>=9.0.0
