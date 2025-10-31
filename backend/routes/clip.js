@@ -7,8 +7,8 @@ const { authenticateToken } = require('../middleware/auth');
 const { Upload, Case } = require('../models');
 
 const PYTHON_BIN = process.platform === 'win32'
-  ? path.join(__dirname, '..', 'venv', 'Scripts', 'python.exe')     // Windows + Git Bash
-  : path.join(__dirname, '..', 'venv', 'bin', 'python');            // macOS/Linux
+  ? path.join(__dirname, '..', '.venv', 'Scripts', 'python.exe')     // Windows + Git Bash
+  : path.join(__dirname, '..', '.venv', 'bin', 'python');            // macOS/Linux
 
 /**
  * Run CLIP analysis to compare two images
