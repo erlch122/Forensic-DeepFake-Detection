@@ -338,13 +338,12 @@ Make sure the following are installed on your system:
    ```
    
 6. **Admin Setup**
-   ---bash
+   ```bash
    cd backend
    npm install
    npx sequelize-cli db:migrate
    npx sequelize-cli db:seed --seed 2025-10-18-initial-admin.js
-   ---
-
+   ```
 
 ## Usage
 
