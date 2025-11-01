@@ -133,6 +133,15 @@ function AppRoutes() {
           </ProtectedRoute>
         }
       />
+      <Route path="/results" element={<ResultPage />} />
+      <Route
+        path="/uploads/:id"
+        element={
+          <ProtectedRoute>
+            <ResultPage />
+          </ProtectedRoute>
+        }
+      />
 
       {/* From target branch: keep results route */}
       <Route path="/results" element={<ResultPage />} />
@@ -161,7 +170,3 @@ export default function App() {
     </AuthProvider>
   );
 }
-
-
-
-

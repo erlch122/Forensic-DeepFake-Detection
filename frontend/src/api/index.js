@@ -179,8 +179,8 @@ export const Api = {
     ),
 
   // ---- Reports per case ----
-  listReportsForCase: (caseIdOrUuid) =>
-    api(`/api/reports/case/${encodeURIComponent(caseIdOrUuid)}`),
+  listReportsForCase: (caseId) =>
+    api(`/api/reports/case/${encodeURIComponent(caseId)}`),
 
   // ---- History / Dashboard ----
   history: (params = {}) => api(`/api/history${qs(params)}`),
