@@ -1,18 +1,33 @@
+// backend/routes/auth.js
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 const { body, query, param, validationResult } = require('express-validator');
+const { Op, ValidationError } = require('sequelize');
 const { User, Case, Upload, Report } = require('../models');
 const { generateTokens, verifyRefreshToken } = require('../utils/jwt');
 const { authenticateToken, requireRole } = require('../middleware/auth');
 
 const router = express.Router();
 
-
 /* ============================================================================
-// VALIDATION MIDDLEWARE
+   VALIDATION HELPERS
 ============================================================================ */
+
+const normalizeValidationErrors = (req, res, next) => {
+  const errors = validationResult(req);
+  if (!errors.isEmpty()) {
+    return res.status(400).json({
+      message: 'Validation failed',
+      details: errors.array().map(e => ({
+        path: e.path || e.param,
+        message: e.msg,
+      })),
+    });
+  }
+  next();
+};
 
 const registerValidation = [
   body('username')
@@ -20,103 +35,99 @@ const registerValidation = [
     .isLength({ min: 3, max: 50 })
     .matches(/^[a-zA-Z0-9_]+$/)
     .withMessage('Username must be 3-50 characters and contain only letters, numbers, and underscores'),
-  body('email')
-    .isEmail()
-    .normalizeEmail()
-    .withMessage('Please provide a valid email'),
+  body('email').isEmail().normalizeEmail().withMessage('Please provide a valid email'),
   body('password')
     .isLength({ min: 8 })
-    .matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]/)
+    .matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&.#])/)
     .withMessage('Password must be at least 8 characters with uppercase, lowercase, number, and special character'),
-  body('firstName')
-    .trim()
-    .notEmpty()
-    .withMessage('First name is required')
-    .isLength({ max: 50 })
-    .withMessage('First name too long'),
-  body('lastName')
-    .trim()
-    .notEmpty()
-    .withMessage('Last name is required')
-    .isLength({ max: 50 })
-    .withMessage('Last name too long'),
+  body('firstName').trim().notEmpty().withMessage('First name is required').isLength({ max: 50 }),
+  body('lastName').trim().notEmpty().withMessage('Last name is required').isLength({ max: 50 }),
 ];
 
 const adminCreateUserValidation = [
   ...registerValidation,
-  body('role')
-    .isIn(['analyst', 'manager', 'admin'])
-    .withMessage('Role must be analyst, manager, or admin'),
+  body('role').isIn(['analyst', 'manager', 'admin']).withMessage('Role must be analyst, manager, or admin'),
+  // managerId is OPTIONAL: ignore "", null, undefined; only validate if present
   body('managerId')
-    .optional()
-    .isUUID()
+    // normalize to trimmed string or null
+    .customSanitizer(v => (v == null ? null : String(v).trim()))
+    // skip validation if null or empty after trim
+    .custom(v => v === null || v === '' || /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v))
     .withMessage('Manager ID must be a valid UUID'),
-  body('groupName')
-    .optional()
-    .trim()
-    .isLength({ max: 100 })
-    .withMessage('Group name too long')
+  body('groupName').optional().trim().isLength({ max: 100 }).withMessage('Group name too long'),
 ];
 
 const loginValidation = [
-  body('identifier')
-    .trim()
-    .notEmpty()
-    .withMessage('Username or email is required'),
-  body('password')
-    .notEmpty()
-    .withMessage('Password is required')
+  body('identifier').trim().notEmpty().withMessage('Username or email is required'),
+  body('password').notEmpty().withMessage('Password is required'),
 ];
 
-// Helper function to handle validation errors
-const handleValidationErrors = (req, res, next) => {
-  const errors = validationResult(req);
-  if (!errors.isEmpty()) {
+/* ============================================================================
+   UNIFORM SEQUELIZE ERROR SENDER (fallback)
+============================================================================ */
+function sendSequelizeError(res, err) {
+  if (err instanceof ValidationError) {
     return res.status(400).json({
-      error: 'Validation failed',
-      details: errors.array()
+      message: 'Validation failed',
+      details: err.errors.map(e => ({
+        path: e.path,
+        message: e.message,
+        value: e.value,
+      })),
     });
   }
-  next();
-};
-
+  if (err?.name === 'SequelizeUniqueConstraintError') {
+    return res.status(400).json({
+      message: 'Validation failed',
+      details: err.errors.map(e => ({
+        path: e.path,
+        message: 'Must be unique',
+        value: e.value,
+      })),
+    });
+  }
+  if (err?.name === 'SequelizeForeignKeyConstraintError') {
+    return res.status(400).json({
+      message: 'Validation failed',
+      details: [{ path: err.index || 'managerId', message: 'Invalid reference' }],
+    });
+  }
+  console.error('Unhandled error:', err);
+  return res.status(500).json({ message: 'Internal server error' });
+}
 
 /* ============================================================================
-// PUBLIC AUTHENTICATION ROUTES
+   PUBLIC AUTH ROUTES
 ============================================================================ */
 
-// POST /api/auth/register - Self-registration (analyst only)
-router.post('/register', registerValidation, handleValidationErrors, async (req, res) => {
+// POST /api/auth/register
+router.post('/register', registerValidation, normalizeValidationErrors, async (req, res) => {
   try {
     const { username, email, password, firstName, lastName } = req.body;
 
-    // Check if user already exists
     const existingUser = await User.findOne({
-      where: {
-        [require('sequelize').Op.or]: [
-          { email },
-          { username }
-        ]
-      }
+      where: { [Op.or]: [{ email }, { username }] },
     });
-
     if (existingUser) {
       return res.status(400).json({
-        error: existingUser.email === email ? 'Email already registered' : 'Username already taken'
+        message: 'Validation failed',
+        details: [
+          existingUser.email === email
+            ? { path: 'email', message: 'Email already registered' }
+            : { path: 'username', message: 'Username already taken' },
+        ],
       });
     }
 
-    // Self-registration always creates analyst role
     const user = await User.create({
       username,
       email,
-      password,
+      password, // model hook will hash
       firstName,
       lastName,
-      role: 'analyst' // Force role to analyst
+      role: 'analyst',
     });
 
-    // Generate tokens for immediate login
     const tokens = generateTokens(user.id);
     user.refreshToken = tokens.refreshToken;
     await user.save();
@@ -125,50 +136,39 @@ router.post('/register', registerValidation, handleValidationErrors, async (req,
       message: 'User registered successfully',
       user: user.toJSON(),
       accessToken: tokens.accessToken,
-      refreshToken: tokens.refreshToken
+      refreshToken: tokens.refreshToken,
     });
-
   } catch (error) {
-    console.error('Registration error:', error);
-    res.status(500).json({ error: 'Registration failed' });
+    return sendSequelizeError(res, error);
   }
 });
 
 // POST /api/auth/login
-router.post('/login', loginValidation, handleValidationErrors, async (req, res) => {
+router.post('/login', loginValidation, normalizeValidationErrors, async (req, res) => {
   try {
     const { identifier, password } = req.body;
 
-    // Find user by email or username
     const user = await User.findOne({
       where: {
-        [require('sequelize').Op.or]: [
-          { email: identifier },
-          { username: identifier }
-        ],
-        isActive: true
-      }
+        [Op.or]: [{ email: identifier }, { username: identifier }],
+        isActive: true,
+      },
     });
 
     if (!user || !(await user.validatePassword(password))) {
-      return res.status(401).json({ error: 'Invalid credentials' });
+      return res.status(401).json({ message: 'Invalid credentials' });
     }
 
-    // Update last login
     user.lastLogin = new Date();
-    
-    // Generate new tokens
     const { accessToken, refreshToken } = generateTokens(user.id);
     user.refreshToken = refreshToken;
     await user.save();
 
-    // Include manager info for analysts
     let managerInfo = null;
     if (user.role === 'analyst' && user.managerId) {
-      const manager = await User.findByPk(user.managerId, {
-        attributes: ['id', 'username', 'email', 'groupName']
+      managerInfo = await User.findByPk(user.managerId, {
+        attributes: ['id', 'username', 'email', 'groupName'],
       });
-      managerInfo = manager;
     }
 
     res.json({
@@ -176,78 +176,37 @@ router.post('/login', loginValidation, handleValidationErrors, async (req, res) 
       user: user.toJSON(),
       manager: managerInfo,
       accessToken,
-      refreshToken
+      refreshToken,
     });
-
   } catch (error) {
-    console.error('Login error:', error);
-    res.status(500).json({ error: 'Login failed' });
+    return sendSequelizeError(res, error);
   }
 });
 
-// PUT /api/auth/profile - update current user's profile
-router.put('/profile',
-  authenticateToken,
-  [
-    body('username').optional().isLength({ min: 3, max: 50 }),
-    body('email').optional().isEmail(),
-    body('firstName').optional().isLength({ max: 50 }),
-    body('lastName').optional().isLength({ max: 50 })
-  ],
-  handleValidationErrors,
-  async (req, res) => {
-    try {
-      const { username, email, firstName, lastName } = req.body;
-
-      // Prevent username/email conflicts
-      if (username) {
-        const existing = await User.findOne({ where: { username, id: { [require('sequelize').Op.ne]: req.user.id } } });
-        if (existing) return res.status(400).json({ error: 'Username already taken' });
-      }
-
-      if (email) {
-        const existing = await User.findOne({ where: { email, id: { [require('sequelize').Op.ne]: req.user.id } } });
-        if (existing) return res.status(400).json({ error: 'Email already registered' });
-      }
-
-      await req.user.update({ username, email, firstName, lastName });
-
-      res.json({ message: 'Profile updated successfully', user: req.user.toJSON() });
-    } catch (error) {
-      console.error('Profile update error:', error);
-      res.status(500).json({ error: 'Failed to update profile' });
-    }
-  }
-);
+/* ============================================================================
+   TOKEN & LOGOUT
+============================================================================ */
 
 // POST /api/auth/refresh
 router.post('/refresh', async (req, res) => {
   try {
     const { refreshToken } = req.body;
-
-    if (!refreshToken) {
-      return res.status(401).json({ error: 'Refresh token required' });
-    }
+    if (!refreshToken) return res.status(401).json({ message: 'Refresh token required' });
 
     const decoded = verifyRefreshToken(refreshToken);
     const user = await User.findByPk(decoded.userId);
 
     if (!user || user.refreshToken !== refreshToken || !user.isActive) {
-      return res.status(401).json({ error: 'Invalid refresh token' });
+      return res.status(401).json({ message: 'Invalid refresh token' });
     }
 
     const tokens = generateTokens(user.id);
     user.refreshToken = tokens.refreshToken;
     await user.save();
 
-    res.json({
-      accessToken: tokens.accessToken,
-      refreshToken: tokens.refreshToken
-    });
-
+    res.json(tokens);
   } catch (error) {
-    console.error('Token refresh error:', error);
-    res.status(401).json({ error: 'Invalid refresh token' });
+    return res.status(401).json({ message: 'Invalid refresh token' });
   }
 });
 
@@ -258,370 +217,360 @@ router.post('/logout', authenticateToken, async (req, res) => {
     await req.user.save();
     res.json({ message: 'Logged out successfully' });
   } catch (error) {
-    console.error('Logout error:', error);
-    res.status(500).json({ error: 'Logout failed' });
+    return sendSequelizeError(res, error);
   }
 });
 
 /* ============================================================================
-// ADMIN USER MANAGEMENT ROUTES
+   PROFILE ROUTES
 ============================================================================ */
 
-// GET /api/auth/users - List all users (admin only)
-router.get('/users', 
-  authenticateToken, 
-  requireRole(['admin']),
+// PUT /api/auth/profile
+router.put(
+  '/profile',
+  authenticateToken,
   [
-    query('page').optional().isInt({ min: 1 }),
-    query('limit').optional().isInt({ min: 1, max: 100 }),
-    query('role').optional().isIn(['analyst', 'manager', 'admin']),
-    query('search').optional().trim().isLength({ max: 100 }),
-    query('isActive').optional().isBoolean()
+    body('username').optional().isLength({ min: 3, max: 50 }),
+    body('email').optional().isEmail(),
+    body('firstName').optional().isLength({ max: 50 }),
+    body('lastName').optional().isLength({ max: 50 }),
   ],
+  normalizeValidationErrors,
   async (req, res) => {
     try {
-      const errors = validationResult(req);
-      if (!errors.isEmpty()) {
-        return res.status(400).json({ error: 'Validation failed', details: errors.array() });
-      }
+      const { username, email, firstName, lastName } = req.body;
 
-      const { page = 1, limit = 20, role, search, isActive } = req.query;
-      const offset = (page - 1) * limit;
-
-      let whereClause = {};
-      if (role) whereClause.role = role;
-      if (isActive !== undefined) whereClause.isActive = isActive === 'true';
-      if (search) {
-        whereClause[require('sequelize').Op.or] = [
-          { username: { [require('sequelize').Op.iLike]: `%${search}%` } },
-          { email: { [require('sequelize').Op.iLike]: `%${search}%` } },
-          { groupName: { [require('sequelize').Op.iLike]: `%${search}%` } }
-        ];
-      }
-
-      const { count, rows } = await User.findAndCountAll({
-        where: whereClause,
-        include: [
-          {
-            model: User,
-            as: 'manager',
-            attributes: ['id', 'username', 'email']
-          },
-          {
-            model: User,
-            as: 'analysts',
-            attributes: ['id', 'username', 'email']
-          }
-        ],
-        order: [['createdAt', 'DESC']],
-        limit: parseInt(limit),
-        offset
-      });
-
-      res.json({
-        users: rows.map(user => user.toJSON()),
-        pagination: {
-          total: count,
-          page: parseInt(page),
-          limit: parseInt(limit),
-          totalPages: Math.ceil(count / limit)
+      if (username) {
+        const existing = await User.findOne({ where: { username, id: { [Op.ne]: req.user.id } } });
+        if (existing) {
+          return res.status(400).json({
+            message: 'Validation failed',
+            details: [{ path: 'username', message: 'Username already taken' }],
+          });
         }
-      });
+      }
+      if (email) {
+        const existing = await User.findOne({ where: { email, id: { [Op.ne]: req.user.id } } });
+        if (existing) {
+          return res.status(400).json({
+            message: 'Validation failed',
+            details: [{ path: 'email', message: 'Email already registered' }],
+          });
+        }
+      }
 
+      await req.user.update({ username, email, firstName, lastName });
+      res.json({ message: 'Profile updated successfully', user: req.user.toJSON() });
     } catch (error) {
-      console.error('Users list error:', error);
-      res.status(500).json({ error: 'Failed to fetch users' });
+      return sendSequelizeError(res, error);
     }
   }
 );
 
-// POST /api/auth/admin/create-user - Admin creates users with roles
-router.post('/admin/create-user', 
+// GET /api/auth/profile
+router.get('/profile', authenticateToken, async (req, res) => {
+  try {
+    let profile = req.user.toJSON();
+    if (req.user.role === 'analyst' && req.user.managerId) {
+      profile.manager = await User.findByPk(req.user.managerId, {
+        attributes: ['id', 'username', 'email', 'groupName'],
+      });
+    }
+    if (req.user.role === 'manager') {
+      profile.analystCount = await User.count({ where: { managerId: req.user.id, isActive: true } });
+    }
+    res.json({ user: profile });
+  } catch (error) {
+    return sendSequelizeError(res, error);
+  }
+});
+
+/* ============================================================================
+   ADMIN USER MANAGEMENT (matches frontend /api/index.js)
+============================================================================ */
+
+// GET /api/auth/users
+router.get('/users', authenticateToken, requireRole(['admin']), async (req, res) => {
+  try {
+    const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
+    const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 20, 1), 200);
+    const offset = (page - 1) * limit;
+
+    const { role, search } = req.query;
+    const isActiveParam = req.query.isActive;
+
+    const where = {};
+    if (role) where.role = role;
+    if (isActiveParam !== undefined) where.isActive = isActiveParam === 'true';
+    if (search) {
+      where[Op.or] = [
+        { username: { [Op.iLike]: `%${search}%` } },
+        { email:    { [Op.iLike]: `%${search}%` } },
+        { groupName:{ [Op.iLike]: `%${search}%` } },
+      ];
+    }
+
+    const { rows, count } = await User.findAndCountAll({
+      where,
+      include: [
+        { model: User, as: 'manager', attributes: ['id', 'username', 'email'] },
+        { model: User, as: 'analysts', attributes: ['id', 'username', 'email'] },
+      ],
+      order: [['createdAt', 'DESC']],
+      limit,
+      offset,
+    });
+
+    res.json({
+      users: rows.map(u => u.toJSON()),
+      pagination: {
+        page,
+        limit,
+        totalItems: count,
+        totalPages: Math.max(Math.ceil(count / limit), 1),
+      },
+    });
+  } catch (error) {
+    return sendSequelizeError(res, error);
+  }
+});
+
+// POST /api/auth/admin/create-user
+router.post(
+  '/admin/create-user',
   authenticateToken,
   requireRole(['admin']),
   adminCreateUserValidation,
-  handleValidationErrors,
+  normalizeValidationErrors,
   async (req, res) => {
     try {
       const { username, email, password, firstName, lastName, role, managerId, groupName } = req.body;
 
-      // Check if user already exists
-      const existingUser = await User.findOne({
-        where: {
-          [require('sequelize').Op.or]: [
-            { email },
-            { username }
-          ]
-        }
-      });
-
+      // duplicates → field-level errors
+      const existingUser = await User.findOne({ where: { [Op.or]: [{ email }, { username }] } });
       if (existingUser) {
         return res.status(400).json({
-          error: existingUser.email === email ? 'Email already registered' : 'Username already taken'
+          message: 'Validation failed',
+          details: [
+            existingUser.email === email
+              ? { path: 'email', message: 'Email already registered' }
+              : { path: 'username', message: 'Username already taken' },
+          ],
         });
       }
 
-      // Validate manager assignment if provided
+      // manager check (only if provided)
       if (managerId) {
-        const manager = await User.findOne({
-          where: { id: managerId, role: 'manager', isActive: true }
-        });
+        const manager = await User.findOne({ where: { id: managerId, role: 'manager', isActive: true } });
         if (!manager) {
-          return res.status(400).json({ error: 'Invalid manager ID - manager not found or inactive' });
+          return res.status(400).json({
+            message: 'Validation failed',
+            details: [{ path: 'managerId', message: 'Invalid manager ID - manager not found or inactive' }],
+          });
         }
       }
 
       const user = await User.create({
         username,
         email,
-        password,
+        password, // hash by hook
         firstName,
         lastName,
         role,
-        managerId,
-        groupName
+        managerId: managerId || null,
+        groupName: groupName || null,
       });
 
-      res.status(201).json({
-        message: 'User created successfully',
-        user: user.toJSON()
-      });
-
+      res.status(201).json({ message: 'User created successfully', user: user.toJSON() });
     } catch (error) {
-      console.error('User creation error:', error);
-      res.status(500).json({ error: 'User creation failed' });
+      return sendSequelizeError(res, error);
     }
   }
 );
 
-// PUT /api/auth/users/:userId - Update user (admin only)
-router.put('/users/:userId',
+// PUT /api/auth/users/:userId
+router.put(
+  '/users/:userId',
   authenticateToken,
   requireRole(['admin']),
   [
+    body('username')
+      .optional()
+      .trim()
+      .isLength({ min: 3, max: 50 })
+      .matches(/^[a-zA-Z0-9_]+$/)
+      .withMessage('Username must be 3-50 chars; letters, numbers, underscores only'),
+    body('email').optional().isEmail().normalizeEmail(),
+    body('firstName').optional().trim().isLength({ max: 50 }),
+    body('lastName').optional().trim().isLength({ max: 50 }),
     body('role').optional().isIn(['analyst', 'manager', 'admin']),
-    body('managerId').optional().custom((value) => {
-      // Allow null/undefined or valid UUID
-      if (value === null || value === undefined || value === '') return true;
-      return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
-    }).withMessage('Manager ID must be a valid UUID or null'),
+    // managerId optional on update too
+    body('managerId')
+      .customSanitizer(v => (v == null ? null : String(v).trim()))
+      .custom(v => v === null || v === '' || /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v))
+      .withMessage('Manager ID must be a valid UUID'),
+
     body('groupName').optional().trim().isLength({ max: 100 }),
-    body('isActive').optional().isBoolean()
+    body('isActive').optional().isBoolean().toBoolean(),
   ],
-  handleValidationErrors,
+  normalizeValidationErrors,
   async (req, res) => {
     try {
       const { userId } = req.params;
-      const { role, managerId, groupName, isActive, firstName, lastName } = req.body;
+      let { username, email, firstName, lastName, role, managerId, groupName, isActive } = req.body;
 
       const user = await User.findByPk(userId);
-      if (!user) {
-        return res.status(404).json({ error: 'User not found' });
+      if (!user) return res.status(404).json({ message: 'User not found' });
+
+      if (user.id === req.user.id && (isActive === false || isActive === 'false')) {
+        return res.status(400).json({ message: 'Cannot deactivate your own account' });
       }
 
-      // Prevent admin from deactivating themselves
-      if (user.id === req.user.id && isActive === false) {
-        return res.status(400).json({ error: 'Cannot deactivate your own account' });
-      }
-
-      // Validate manager assignment
+      // manager check (only if provided)
       if (managerId) {
-        const manager = await User.findOne({
-          where: { id: managerId, role: 'manager', isActive: true }
-        });
+        const manager = await User.findOne({ where: { id: managerId, role: 'manager', isActive: true } });
         if (!manager) {
-          return res.status(400).json({ error: 'Invalid manager ID - manager not found or inactive' });
+          return res.status(400).json({
+            message: 'Validation failed',
+            details: [{ path: 'managerId', message: 'Invalid manager ID - manager not found or inactive' }],
+          });
         }
       }
 
-      // Build update object
+      if (username) {
+        const existingUsername = await User.findOne({ where: { username, id: { [Op.ne]: user.id } } });
+        if (existingUsername) {
+          return res.status(400).json({
+            message: 'Validation failed',
+            details: [{ path: 'username', message: 'Username already taken' }],
+          });
+        }
+      }
+      if (email) {
+        const existingEmail = await User.findOne({ where: { email, id: { [Op.ne]: user.id } } });
+        if (existingEmail) {
+          return res.status(400).json({
+            message: 'Validation failed',
+            details: [{ path: 'email', message: 'Email already registered' }],
+          });
+        }
+      }
+
       const updateData = {};
+      if (username !== undefined) updateData.username = username.trim();
+      if (email !== undefined) updateData.email = email;
+      if (firstName !== undefined) updateData.firstName = firstName.trim();
+      if (lastName !== undefined) updateData.lastName = lastName.trim();
       if (role !== undefined) updateData.role = role;
-      if (managerId !== undefined) updateData.managerId = managerId || null; // Handle empty string as null
+      if (managerId !== undefined) updateData.managerId = managerId || null;
       if (groupName !== undefined) updateData.groupName = groupName;
-      if (isActive !== undefined) updateData.isActive = isActive;
-      if (firstName !== undefined) updateData.firstName = firstName;
-      if (lastName !== undefined) updateData.lastName = lastName;
+      if (isActive !== undefined) updateData.isActive = !!isActive;
 
-
-      // Update user
       await user.update(updateData);
-
-      res.json({
-        message: 'User updated successfully',
-        user: user.toJSON()
-      });
-
+      res.json({ message: 'User updated successfully', user: user.toJSON() });
     } catch (error) {
-      console.error('User update error:', error);
-      res.status(500).json({ error: 'Failed to update user' });
+      return sendSequelizeError(res, error);
     }
   }
 );
 
-// DELETE /api/auth/users/:userId - Deactivate user (admin only)
-router.delete('/users/:userId',
-  authenticateToken,
-  requireRole(['admin']),
-  async (req, res) => {
-    try {
-      const { userId } = req.params;
-      
-      if (userId === req.user.id) {
-        return res.status(400).json({ error: 'Cannot delete your own account' });
-      }
-
-      const user = await User.findByPk(userId);
-      if (!user) {
-        return res.status(404).json({ error: 'User not found' });
-      }
-
-      // Soft delete by deactivating
-      await user.update({
-        isActive: false,
-        refreshToken: null // Log out user
-      });
-
-      res.json({ message: 'User deactivated successfully' });
-
-    } catch (error) {
-      console.error('User deletion error:', error);
-      res.status(500).json({ error: 'Failed to deactivate user' });
-    }
-  }
-);
-
-// GET /api/auth/managers - Get all active managers (for assignment)
-router.get('/managers',
-  authenticateToken,
-  requireRole(['admin']),
-  async (req, res) => {
-    try {
-      const managers = await User.findAll({
-        where: { role: 'manager', isActive: true },
-        attributes: ['id', 'username', 'email', 'groupName'],
-        order: [['username', 'ASC']]
-      });
-
-      res.json({ managers });
-
-    } catch (error) {
-      console.error('Managers list error:', error);
-      res.status(500).json({ error: 'Failed to fetch managers' });
-    }
-  }
-);
-
-/* ============================================================================
-// USER PROFILE ROUTES
-============================================================================ */
-
-// GET /api/auth/profile - Get current user profile
-router.get('/profile', authenticateToken, async (req, res) => {
+// DELETE (deactivate) /api/auth/users/:userId
+router.delete('/users/:userId', authenticateToken, requireRole(['admin']), async (req, res) => {
   try {
-    let profile = req.user.toJSON();
+    const { userId } = req.params;
+    if (userId === req.user.id) return res.status(400).json({ message: 'Cannot delete your own account' });
 
-    // Add manager info for analysts
-    if (req.user.role === 'analyst' && req.user.managerId) {
-      const manager = await User.findByPk(req.user.managerId, {
-        attributes: ['id', 'username', 'email', 'groupName']
-      });
-      profile.manager = manager;
-    }
+    const user = await User.findByPk(userId);
+    if (!user) return res.status(404).json({ message: 'User not found' });
 
-    // Add analyst count for managers
-    if (req.user.role === 'manager') {
-      const analystCount = await User.count({
-        where: { managerId: req.user.id, isActive: true }
-      });
-      profile.analystCount = analystCount;
-    }
-
-    res.json({ user: profile });
-
+    await user.update({ isActive: false, refreshToken: null });
+    res.json({ message: 'User deactivated successfully' });
   } catch (error) {
-    console.error('Profile fetch error:', error);
-    res.status(500).json({ error: 'Failed to fetch profile' });
+    return sendSequelizeError(res, error);
   }
 });
 
+// GET /api/auth/managers
+router.get('/managers', authenticateToken, requireRole(['admin']), async (req, res) => {
+  try {
+    const managers = await User.findAll({
+      where: { role: 'manager', isActive: true },
+      attributes: ['id', 'username', 'email', 'groupName'],
+      order: [['username', 'ASC']],
+    });
+    res.json({ managers });
+  } catch (error) {
+    return sendSequelizeError(res, error);
+  }
+});
 
-
-/* ============================================================================
-// UTILITY ROUTES (for debugging/testing)
-============================================================================ */
-
-// POST /api/auth/admin/reset-password/:userId - Admin resets user password
-router.post('/admin/reset-password/:userId',
+// POST /api/auth/admin/reset-password/:userId
+router.post(
+  '/admin/reset-password/:userId',
   authenticateToken,
   requireRole(['admin']),
   [
     param('userId').isUUID(),
-    body('newPassword').isLength({ min: 8 }).matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&.#])[A-Za-z\d@$!%*?&.#]+$/)
+    body('newPassword')
+      .isLength({ min: 8 })
+      .matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&.#])[A-Za-z\d@$!%*?&.#]+$/)
+      .withMessage('Password must include upper, lower, number and special character'),
   ],
-  handleValidationErrors,
+  normalizeValidationErrors,
   async (req, res) => {
     try {
       const { userId } = req.params;
       const { newPassword } = req.body;
 
       const user = await User.findByPk(userId);
-      if (!user) {
-        return res.status(404).json({ error: 'User not found' });
-      }
+      if (!user) return res.status(404).json({ message: 'User not found' });
 
-      await user.update({
-        password: newPassword,
-        refreshToken: null // Force re-login
-      });
+      user.password = newPassword; // hook will hash
+      user.refreshToken = null;
+      await user.save();
 
       res.json({ message: 'Password reset successfully' });
-
     } catch (error) {
-      console.error('Admin password reset error:', error);
-      res.status(500).json({ error: 'Failed to reset password' });
+      return sendSequelizeError(res, error);
     }
   }
 );
 
-// GET /api/auth/admin/stats - System statistics  
-router.get('/admin/stats',
-  authenticateToken,
-  requireRole(['admin']),
-  async (req, res) => {
-    try {
-      const [
-        totalUsers,
-        activeUsers,
-        totalCases,
-        activeCases,
-        totalUploads,
-        completedAnalyses,
-        totalReports,
-        deepfakeDetections
-      ] = await Promise.all([
-        User.count(),
-        User.count({ where: { isActive: true } }),
-        Case.count(),
-        Case.count({ where: { status: 'active' } }),
-        Upload.count(),
-        Upload.count({ where: { status: 'completed' } }),
-        Report.count(),
-        Upload.count({ where: { isDeepfake: true, status: 'completed' } })
-      ]);
+// GET /api/auth/admin/stats
+router.get('/admin/stats', authenticateToken, requireRole(['admin']), async (req, res) => {
+  try {
+    const [
+      totalUsers,
+      activeUsers,
+      totalCases,
+      activeCases,
+      totalUploads,
+      completedAnalyses,
+      totalReports,
+      deepfakeDetections,
+    ] = await Promise.all([
+      User.count(),
+      User.count({ where: { isActive: true } }),
+      Case.count(),
+      Case.count({ where: { status: 'active' } }),
+      Upload.count(),
+      Upload.count({ where: { status: 'completed' } }),
+      Report.count(),
+      Upload.count({ where: { isDeepfake: true, status: 'completed' } }),
+    ]);
 
-      res.json({
-        users: { total: totalUsers, active: activeUsers, inactive: totalUsers - activeUsers },
-        cases: { total: totalCases, active: activeCases, closed: totalCases - activeCases },
-        uploads: { total: totalUploads, completed: completedAnalyses, pending: totalUploads - completedAnalyses },
-        reports: { total: totalReports },
-        detections: { deepfakes: deepfakeDetections, authentic: completedAnalyses - deepfakeDetections }
-      });
-    } catch (error) {
-      console.error('Admin stats error:', error);
-      res.status(500).json({ error: 'Failed to fetch statistics' });
-    }
+    res.json({
+      users: { total: totalUsers, active: activeUsers, inactive: totalUsers - activeUsers },
+      cases: { total: totalCases, active: activeCases, closed: totalCases - activeCases },
+      uploads: { total: totalUploads, completed: completedAnalyses, pending: totalUploads - completedAnalyses },
+      reports: { total: totalReports },
+      detections: { deepfakes: deepfakeDetections, authentic: completedAnalyses - deepfakeDetections },
+    });
+  } catch (error) {
+    return sendSequelizeError(res, error);
   }
-);
+});
 
 module.exports = router;
+
+
