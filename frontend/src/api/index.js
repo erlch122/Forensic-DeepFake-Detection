@@ -1,20 +1,24 @@
 // src/api/index.js
-// --- pick up API base from Vite env ---
+
+// --- pick up API base from Vite or CRA env ---
 const RAW_BASE =
-  (typeof import.meta !== "undefined" && import.meta.env && (
-    import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL
-  )) ||
+  (typeof import.meta !== "undefined" &&
+    import.meta.env &&
+    (import.meta.env.VITE_API_URL ||
+      import.meta.env.VITE_API_BASE_URL)) ||
   process.env.REACT_APP_API_URL ||
   process.env.REACT_APP_API_BASE_URL ||
   "";
 
-const BASE_URL = RAW_BASE.replace(/\/+$/, ""); // strip trailing slashes
+// strip trailing slashes so we don't end up with //api/...
+const BASE_URL = RAW_BASE.replace(/\/+$/, "");
 
 if (typeof window !== "undefined") {
   console.log("[API] BASE_URL =", BASE_URL || "(empty → same-origin)");
 }
 
 function authHeader() {
+  // merge both branches' storage conventions
   const t =
     localStorage.getItem("accessToken") ||
     localStorage.getItem("token") ||
@@ -25,12 +29,17 @@ function authHeader() {
 
 function qs(obj) {
   const s = new URLSearchParams(
-    Object.entries(obj || {}).filter(([, v]) => v !== undefined && v !== null && v !== "")
+    Object.entries(obj || {}).filter(
+      ([, v]) => v !== undefined && v !== null && v !== ""
+    )
   ).toString();
   return s ? `?${s}` : "";
 }
 
-async function api(path, { method = "GET", body, headers = {}, isForm = false } = {}) {
+async function api(
+  path,
+  { method = "GET", body, headers = {}, isForm = false } = {}
+) {
   const h = { ...authHeader(), ...headers };
   if (body && !isForm) h["Content-Type"] = "application/json";
 
@@ -43,26 +52,30 @@ async function api(path, { method = "GET", body, headers = {}, isForm = false } 
 
   if (res.status === 204) return null;
 
-  // ---------- CHANGED: preserve server error details ----------
+  // --- improved error handling (keep local version’s behavior) ---
   if (!res.ok) {
     const ct = res.headers.get("content-type") || "";
     if (ct.includes("application/json")) {
       let data = null;
-      try { data = await res.json(); } catch {}
+      try {
+        data = await res.json();
+      } catch {}
       const message =
         (data && (data.error || data.message)) ||
         res.statusText ||
         `HTTP ${res.status}`;
       const err = new Error(message);
       if (data && typeof data === "object") {
-        err.details = data.details; // <-- field-level errors kept
-        err.data = data;            // full payload if you want it
+        err.details = data.details;
+        err.data = data;
       }
       err.status = res.status;
       throw err;
     } else {
       let text = "";
-      try { text = await res.text(); } catch {}
+      try {
+        text = await res.text();
+      } catch {}
       const err = new Error(text || res.statusText || `HTTP ${res.status}`);
       err.status = res.status;
       throw err;
@@ -75,8 +88,45 @@ async function api(path, { method = "GET", body, headers = {}, isForm = false } 
 }
 
 export const Api = {
-  // Quick sanity check endpoint (optional)
+  // ---- Auth / Current user ----
   me: () => api("/api/me"),
+
+  // (these cover endpoints the role-based branch likely added)
+  login: (email, password) =>
+    api("/api/auth/login", {
+      method: "POST",
+      body: { email, password },
+    }),
+  signup: (payload) =>
+    api("/api/auth/signup", {
+      method: "POST",
+      body: payload,
+    }),
+  updateProfile: (payload) =>
+    api("/api/profile", {
+      method: "PUT",
+      body: payload,
+    }),
+
+  // ===== Admin (from local) =====
+  adminListUsers: (params = {}) => api(`/api/auth/users${qs(params)}`),
+  adminCreateUser: (payload) =>
+    api(`/api/auth/admin/create-user`, { method: "POST", body: payload }),
+  adminUpdateUser: (userId, payload) =>
+    api(`/api/auth/users/${encodeURIComponent(userId)}`, {
+      method: "PUT",
+      body: payload,
+    }),
+  adminDeleteUser: (userId) =>
+    api(`/api/auth/users/${encodeURIComponent(userId)}`, {
+      method: "DELETE",
+    }),
+  adminResetPassword: (userId, newPassword) =>
+    api(`/api/auth/admin/reset-password/${encodeURIComponent(userId)}`, {
+      method: "POST",
+      body: { newPassword },
+    }),
+  adminStats: () => api(`/api/auth/admin/stats`),
 
   // ---- Cases ----
   listCases: async (params = {}) => {
@@ -85,26 +135,48 @@ export const Api = {
     if (Array.isArray(data?.cases)) return data.cases;
     return [];
   },
-  getCase: (caseIdOrUuid) => api(`/api/cases/${encodeURIComponent(caseIdOrUuid)}`),
+  getCase: (caseIdOrUuid) =>
+    api(`/api/cases/${encodeURIComponent(caseIdOrUuid)}`),
+  // from main branch
+  createCase: ({ title, description, priority = "medium" }) =>
+    api("/api/cases", {
+      method: "POST",
+      body: { title, description, priority },
+    }),
 
   // ---- Uploads ----
-  uploadImage: ({ caseIdOrUuid, file, description }) => {
+  // merge the parameter name difference: accept either
+  uploadImage: ({ caseIdOrUuid, caseId, file, description }) => {
     const form = new FormData();
     form.append("image", file);
-    form.append("caseId", caseIdOrUuid);
+    // prefer the new flexible name, fall back to old
+    form.append("caseId", caseIdOrUuid || caseId || "");
     if (description) form.append("description", description);
-    return api("/api/upload", { method: "POST", body: form, isForm: true });
+    return api("/api/upload", {
+      method: "POST",
+      body: form,
+      isForm: true,
+    });
   },
-  getUpload: (uploadId) => api(`/api/upload/${encodeURIComponent(uploadId)}`),
+  getUpload: (uploadId) =>
+    api(`/api/upload/${encodeURIComponent(uploadId)}`),
 
   // ---- Reports ----
   generateReport: (uploadId, payload = {}) =>
-    api(`/api/reports/generate/${encodeURIComponent(uploadId)}`, { method: "POST", body: payload }),
+    api(
+      `/api/reports/generate/${encodeURIComponent(uploadId)}`,
+      { method: "POST", body: payload }
+    ),
   downloadReport: (reportId) =>
-    fetch(`${BASE_URL}/api/reports/${encodeURIComponent(reportId)}/download`, {
-      headers: authHeader(),
-      credentials: "include",
-    }),
+    fetch(
+      `${BASE_URL}/api/reports/${encodeURIComponent(
+        reportId
+      )}/download`,
+      {
+        headers: authHeader(),
+        credentials: "include",
+      }
+    ),
 
   // ---- Reports per case ----
   listReportsForCase: (caseIdOrUuid) =>
@@ -114,28 +186,56 @@ export const Api = {
   history: (params = {}) => api(`/api/history${qs(params)}`),
   historyStats: () => api("/api/history/stats"),
 
-  // ===== Admin: Users =====
-  adminListUsers: (params = {}) =>
-    api(`/api/auth/users${qs(params)}`),
+  // ====== Analysis endpoints (from main branch) ======
 
-  adminCreateUser: (payload) =>
-    api(`/api/auth/admin/create-user`, { method: "POST", body: payload }),
-
-  adminUpdateUser: (userId, payload) =>
-    api(`/api/auth/users/${encodeURIComponent(userId)}`, { method: "PUT", body: payload }),
-
-  adminDeleteUser: (userId) =>
-    api(`/api/auth/users/${encodeURIComponent(userId)}`, { method: "DELETE" }),
-
-  adminResetPassword: (userId, newPassword) =>
-    api(`/api/auth/admin/reset-password/${encodeURIComponent(userId)}`, {
+  // metadata analysis
+  analyzeMetadata: (uploadId) =>
+    api(`/api/metadata/analyze/${encodeURIComponent(uploadId)}`, {
       method: "POST",
-      body: { newPassword },
+    }),
+  getMetadataResults: (uploadId) =>
+    api(`/api/metadata/results/${encodeURIComponent(uploadId)}`),
+
+  // nonescape
+  analyzeNonescape: (uploadId) =>
+    api(`/api/nonescape/analyze/${encodeURIComponent(uploadId)}`, {
+      method: "POST",
+    }),
+  getNonescapeResults: (uploadId) =>
+    api(`/api/nonescape/results/${encodeURIComponent(uploadId)}`),
+
+  // trufor
+  analyzeTrufor: (uploadId) =>
+    api(`/api/trufor/analyze/${encodeURIComponent(uploadId)}`, {
+      method: "POST",
+    }),
+  getTruforResults: (uploadId) =>
+    api(`/api/trufor/results/${encodeURIComponent(uploadId)}`),
+
+  // ---- CLIP ----
+  analyzeClip: (uploadId, payload = {}) =>
+    api(`/api/clip-tags/analyze/${encodeURIComponent(uploadId)}`, {
+      method: "POST",
+      body: payload,
+    }),
+  getClipResults: (uploadId) =>
+    api(`/api/clip-tags/results/${encodeURIComponent(uploadId)}`),
+
+  // ---- CLIP Compare ----
+  clipCompare: ({ uploadId1, uploadId2, threshold }) =>
+    api(`/api/clip/compare`, {
+      method: "POST",
+      body: { uploadId1, uploadId2, threshold },
     }),
 
-  adminStats: () => api(`/api/auth/admin/stats`),
+  clipBatchCompare: ({ uploadIds, threshold }) =>
+    api(`/api/clip/batch-compare`, {
+      method: "POST",
+      body: { uploadIds, threshold },
+    }),
 };
 
 export default Api;
+
 
 

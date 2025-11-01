@@ -12,9 +12,10 @@ import Dashboard from "./pages/Dashboard";
 import CasesPage from "./pages/CasesPage";
 import CaseDetailPage from "./pages/CaseDetailPage";
 import AdminPage from "./pages/AdminPage";
+import ResultPage from "./components/ResultPage/ResultPage";
 
 import ProtectedRoute from "./ProtectedRoute";
-import { useAuth } from "./AuthContext";
+import { AuthProvider, useAuth } from "./AuthContext";
 
 import "./index.css";
 import "./App.css";
@@ -30,9 +31,10 @@ import "./App.css";
       localStorage.removeItem("token");
       localStorage.removeItem("refreshToken");
     }
-  } catch {}
+  } catch {
+    // ignore
+  }
 })();
-
 
 function RoleLanding() {
   const { user, ready } = useAuth();
@@ -52,7 +54,7 @@ function AppRoutes() {
 
   return (
     <Routes>
-      {/* Landing: role-aware */}
+      {/* Landing: role-aware (local) */}
       <Route path="/" element={<RoleLanding />} />
 
       {/* Public auth pages */}
@@ -62,7 +64,7 @@ function AppRoutes() {
       />
       <Route path="/signup" element={<Signup />} />
 
-      {/* Admin-only */}
+      {/* Admin-only (local) */}
       <Route
         path="/admin"
         element={
@@ -72,7 +74,7 @@ function AppRoutes() {
         }
       />
 
-      {/* Analyst/Manager */}
+      {/* Analyst/Manager (local) */}
       <Route
         path="/dashboard"
         element={
@@ -132,6 +134,19 @@ function AppRoutes() {
         }
       />
 
+      {/* From target branch: keep results route */}
+      <Route path="/results" element={<ResultPage />} />
+
+      {/* From target branch: uploads detail (protect it) */}
+      <Route
+        path="/uploads/:id"
+        element={
+          <ProtectedRoute>
+            <ResultPage />
+          </ProtectedRoute>
+        }
+      />
+
       {/* Catch-all */}
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
@@ -139,9 +154,14 @@ function AppRoutes() {
 }
 
 export default function App() {
-  // index.js already wraps <BrowserRouter> and <AuthProvider>
-  return <AppRoutes />;
+  // target branch wraps here, so keep this
+  return (
+    <AuthProvider>
+      <AppRoutes />
+    </AuthProvider>
+  );
 }
+
 
 
 
