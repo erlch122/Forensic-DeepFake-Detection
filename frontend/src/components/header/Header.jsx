@@ -38,7 +38,7 @@ const Header = () => {
     <header className="header">
       <div className="header__brand">
         <div className="header__brand-badge">F</div>
-        <span className="header__logo">Forensic Deepfake Analyser</span>
+        <span className="header__logo">DeepEnvision Forensics</span>
       </div>
 
       <nav className="header__nav">
